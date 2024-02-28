@@ -4,30 +4,9 @@ Docker ROS CI:
     include:
       - remote: 'https://raw.githubusercontent.com/ika-rwth-aachen/docker-ros/main/.gitlab-ci/docker-ros.yml'
   variables:
-    BASE_IMAGE: rwthika/ros2:iron
+    BASE_IMAGE: rwthika/ros2:humble
     COMMAND: ros2 launch sample_package_cpp sample_node_launch.py startup_state:=3
     TARGET: dev,run
     ENABLE_INDUSTRIAL_CI: 'true'
     TARGET_CMAKE_ARGS : '-DCMAKE_EXPORT_COMPILE_COMMANDS=1' # Only needed if clang-tidy is used
 
-Foxy Industrial CI:
-  trigger:
-    strategy: depend
-    include:
-      - project: fb-fi/ops/templates/ci-templates
-        ref: main
-        file: .industrial_ci.template.yml
-  variables:
-    ROS_DISTRO: foxy
-    CMAKE_ARGS: '-DCMAKE_EXPORT_COMPILE_COMMANDS=1' # Only needed if clang-tidy is used
-
-Humble Industrial CI:
-  trigger:
-    strategy: depend
-    include:
-      - project: fb-fi/ops/templates/ci-templates
-        ref: main
-        file: .industrial_ci.template.yml
-  variables:
-    ROS_DISTRO: humble
-    CMAKE_ARGS: '-DCMAKE_EXPORT_COMPILE_COMMANDS=1' # Only needed if clang-tidy is used
