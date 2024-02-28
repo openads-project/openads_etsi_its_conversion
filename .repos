@@ -2,7 +2,11 @@
 # https://github.com/dirk-thomas/vcstool
 #
 repositories:
-  sample_interfaces:
+  perception_interfaces:
     type: git
-    url: https://gitlab.ika.rwth-aachen.de/fb-fi/ops/templates/ros2/sample_interfaces.git
+    url: https://gitlab.ika.rwth-aachen.de/fb-fi/definitions/perception_interfaces.git
+    version: main
+  etsi_its_messages:
+    type: git
+    url: https://gitlab.ika.rwth-aachen.de/fb-fi/definitions/etsi_its_messages.git
     version: main

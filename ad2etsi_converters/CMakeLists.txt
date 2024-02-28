@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.8)
-project(ad2etsi)
+project(ad2etsi_converters)
 
 find_package(ros_environment REQUIRED QUIET)
 set(ROS_VERSION $ENV{ROS_VERSION})
@@ -16,16 +16,15 @@ find_package(ament_cmake REQUIRED)
 # further dependencies manually.
 # find_package(<dependency> REQUIRED)
 find_package(geometry_msgs REQUIRED)
-find_package(lifecycle_msgs REQUIRED)
 find_package(rclcpp REQUIRED)
-find_package(rclcpp_components REQUIRED)
-find_package(rclcpp_lifecycle REQUIRED)
-find_package(sample_interfaces REQUIRED)
+find_package(perception_msgs REQUIRED)
+find_package(perception_msgs_utils REQUIRED)
+find_package(etsi_its_messages REQUIRED)
 find_package(tf2 REQUIRED)
 find_package(tf2_ros REQUIRED)
 
 add_library(${PROJECT_NAME}_lib SHARED
-  src/SampleNode.cpp)
+  src/Converters.cpp)
 
 target_include_directories(${PROJECT_NAME}_lib PUBLIC
   $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/include>
@@ -33,19 +32,14 @@ target_include_directories(${PROJECT_NAME}_lib PUBLIC
 target_compile_features(${PROJECT_NAME}_lib PUBLIC c_std_99 cxx_std_17)  # Require C99 and C++17
 
 ament_target_dependencies(${PROJECT_NAME}_lib
+  etsi_its_messages
   geometry_msgs
-  lifecycle_msgs
+  perception_msgs
+  perception_msgs_utils
   rclcpp
-  rclcpp_components
-  rclcpp_lifecycle
-  sample_interfaces
   tf2
   tf2_ros
 )
-
-rclcpp_components_register_node(${PROJECT_NAME}_lib
-  PLUGIN "ad2etsi::SampleNode"
-  EXECUTABLE ${PROJECT_NAME}_node)
 
 install(TARGETS
   ${PROJECT_NAME}_lib
@@ -54,15 +48,10 @@ install(TARGETS
   RUNTIME DESTINATION bin
 )
 
-install(
-  DIRECTORY launch
-  DESTINATION share/${PROJECT_NAME}
+install(DIRECTORY include/
+  DESTINATION include
 )
 
-install(
-  DIRECTORY config
-  DESTINATION share/${PROJECT_NAME}
-)
 
 if(BUILD_TESTING)
   find_package(ament_lint_auto REQUIRED)
