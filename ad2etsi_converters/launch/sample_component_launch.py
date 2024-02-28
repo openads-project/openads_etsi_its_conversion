@@ -13,11 +13,11 @@ def generate_launch_description():
 
     params_arg = DeclareLaunchArgument('params', default_value='params.yml')
     config = PathJoinSubstitution([
-        get_package_share_directory("sample_package_cpp"), "config",
+        get_package_share_directory("ad2etsi"), "config",
         LaunchConfiguration('params')
     ])
 
-    node_name_default = 'sample_package_cpp_node'
+    node_name_default = 'ad2etsi_node'
     node_name_arg = DeclareLaunchArgument('node_name',
                                           default_value=node_name_default)
 
@@ -31,8 +31,8 @@ def generate_launch_description():
     composable_node_container_arg = DeclareLaunchArgument(
         'composable_node_container', default_value='own')
     composable_node = ComposableNode(
-        package='sample_package_cpp',
-        plugin='sample_package_cpp::'
+        package='ad2etsi',
+        plugin='ad2etsi::'
         'SampleNode',
         name=LaunchConfiguration('node_name'),
         parameters=[config],
@@ -43,7 +43,7 @@ def generate_launch_description():
         }])
 
     own_container = ComposableNodeContainer(
-        name='sample_package_cpp_container',
+        name='ad2etsi_container',
         namespace='',
         package='rclcpp_components',
         executable='component_container',

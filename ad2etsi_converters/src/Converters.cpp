@@ -4,7 +4,7 @@
 #include <functional>
 #include <lifecycle_msgs/msg/state.hpp>
 #include <lifecycle_msgs/msg/transition.hpp>
-#include <sample_package_cpp/SampleNode.hpp>
+#include <ad2etsi/SampleNode.hpp>
 #include <thread>
 
 #include "rclcpp_components/register_node_macro.hpp"
@@ -13,7 +13,7 @@
  * @brief Namespace for sample node
  *
  */
-namespace sample_package_cpp {
+namespace ad2etsi {
 // parameter names
 const std::string SampleNode::kPeriodParam{"period"};
 
@@ -455,6 +455,6 @@ rclcpp_lifecycle::node_interfaces::LifecycleNodeInterface::CallbackReturn Sample
   return rclcpp_lifecycle::node_interfaces::LifecycleNodeInterface::CallbackReturn::SUCCESS;
 }
 
-}  // namespace sample_package_cpp
+}  // namespace ad2etsi
 
-RCLCPP_COMPONENTS_REGISTER_NODE(sample_package_cpp::SampleNode)
+RCLCPP_COMPONENTS_REGISTER_NODE(ad2etsi::SampleNode)

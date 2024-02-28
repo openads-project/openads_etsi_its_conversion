@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.8)
-project(sample_package_cpp)
+project(ad2etsi)
 
 find_package(ros_environment REQUIRED QUIET)
 set(ROS_VERSION $ENV{ROS_VERSION})
@@ -44,7 +44,7 @@ ament_target_dependencies(${PROJECT_NAME}_lib
 )
 
 rclcpp_components_register_node(${PROJECT_NAME}_lib
-  PLUGIN "sample_package_cpp::SampleNode"
+  PLUGIN "ad2etsi::SampleNode"
   EXECUTABLE ${PROJECT_NAME}_node)
 
 install(TARGETS

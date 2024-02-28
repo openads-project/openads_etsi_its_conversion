@@ -5,7 +5,7 @@ Docker ROS CI:
       - remote: 'https://raw.githubusercontent.com/ika-rwth-aachen/docker-ros/main/.gitlab-ci/docker-ros.yml'
   variables:
     BASE_IMAGE: rwthika/ros2:humble
-    COMMAND: ros2 launch sample_package_cpp sample_node_launch.py startup_state:=3
+    COMMAND: ros2 launch ad2etsi sample_node_launch.py startup_state:=3
     TARGET: dev,run
     ENABLE_INDUSTRIAL_CI: 'true'
     TARGET_CMAKE_ARGS : '-DCMAKE_EXPORT_COMPILE_COMMANDS=1' # Only needed if clang-tidy is used

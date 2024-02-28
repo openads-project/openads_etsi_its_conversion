@@ -17,7 +17,7 @@
 #include <sample_interfaces/msg/sample_message.hpp>
 #include <sample_interfaces/srv/sample_service.hpp>
 
-namespace sample_package_cpp {
+namespace ad2etsi {
 class SampleNode : public rclcpp_lifecycle::LifecycleNode {
  public:
   explicit SampleNode(const rclcpp::NodeOptions& options);
@@ -93,4 +93,4 @@ class SampleNode : public rclcpp_lifecycle::LifecycleNode {
   int count_ = 0;
 };
 
-}  // namespace sample_package_cpp
+}  // namespace ad2etsi

@@ -12,11 +12,11 @@ def generate_launch_description():
 
     params_arg = DeclareLaunchArgument('params', default_value='params.yml')
     config = PathJoinSubstitution([
-        get_package_share_directory("sample_package_cpp"), "config",
+        get_package_share_directory("ad2etsi"), "config",
         LaunchConfiguration('params')
     ])
 
-    node_name_default = 'sample_package_cpp_node'
+    node_name_default = 'ad2etsi_node'
     node_name_arg = DeclareLaunchArgument('node_name',
                                           default_value=node_name_default)
 
@@ -29,8 +29,8 @@ def generate_launch_description():
                                               default_value='None')
 
     node = LifecycleNode(
-        package="sample_package_cpp",
-        executable="sample_package_cpp_node",
+        package="ad2etsi",
+        executable="ad2etsi_node",
         name=LaunchConfiguration('node_name'),
         namespace="",
         output="screen",
