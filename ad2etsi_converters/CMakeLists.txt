@@ -19,20 +19,24 @@ find_package(geometry_msgs REQUIRED)
 find_package(rclcpp REQUIRED)
 find_package(perception_msgs REQUIRED)
 find_package(perception_msgs_utils REQUIRED)
-find_package(etsi_its_messages REQUIRED)
+find_package(etsi_its_msgs REQUIRED)
+find_package(etsi_its_msgs_utils REQUIRED)
 find_package(tf2 REQUIRED)
 find_package(tf2_ros REQUIRED)
 
-add_library(${PROJECT_NAME}_lib SHARED
+set(TARGET_NAME ${PROJECT_NAME}_lib)
+
+add_library(${TARGET_NAME} SHARED
   src/Converters.cpp)
 
-target_include_directories(${PROJECT_NAME}_lib PUBLIC
+target_include_directories(${TARGET_NAME} PUBLIC
   $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/include>
   $<INSTALL_INTERFACE:include>)
-target_compile_features(${PROJECT_NAME}_lib PUBLIC c_std_99 cxx_std_17)  # Require C99 and C++17
+target_compile_features(${TARGET_NAME} PUBLIC c_std_99 cxx_std_17)  # Require C99 and C++17
 
-ament_target_dependencies(${PROJECT_NAME}_lib
-  etsi_its_messages
+ament_target_dependencies(${TARGET_NAME}
+  etsi_its_msgs
+  etsi_its_msgs_utils
   geometry_msgs
   perception_msgs
   perception_msgs_utils
@@ -41,16 +45,23 @@ ament_target_dependencies(${PROJECT_NAME}_lib
   tf2_ros
 )
 
-install(TARGETS
-  ${PROJECT_NAME}_lib
-  ARCHIVE DESTINATION lib
-  LIBRARY DESTINATION lib
-  RUNTIME DESTINATION bin
-)
+ament_export_targets(${TARGET_NAME}Targets HAS_LIBRARY_TARGET)
+ament_export_dependencies(some_dependency)
 
 install(DIRECTORY include/
   DESTINATION include
 )
+
+install(TARGETS
+  ${TARGET_NAME}
+  EXPORT ${TARGET_NAME}Targets
+  ARCHIVE DESTINATION lib
+  LIBRARY DESTINATION lib
+  RUNTIME DESTINATION bin
+  INCLUDES DESTINATION include
+)
+
+
 
 
 if(BUILD_TESTING)

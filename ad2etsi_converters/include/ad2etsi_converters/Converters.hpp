@@ -9,8 +9,8 @@
 #include <geometry_msgs/msg/transform_stamped.hpp>
 #include <memory>
 #include <rclcpp/rclcpp.hpp>
-#include <perception_msgs/msg/EgoData.hpp>
-#include <etsi_its_cam_msgs/msg/CAM.hpp>
+#include <perception_msgs/msg/ego_data.hpp>
+#include <etsi_its_cam_msgs/msg/cam.hpp>
 
 namespace ad2etsi {
 
