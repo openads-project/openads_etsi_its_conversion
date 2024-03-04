@@ -54,14 +54,20 @@ This package specifies this template for all combinations listed [above](#list-o
 
 In your `package.xml`, add the line
 ```xml
+  <depend>ad2etsi_converters</depend>
+  <depend>tf2</depend>
   <depend>tf2_ad2etsi_converters</depend>
 ```
 
 In your `CMakeLists.txt` file, add
 ```cmake
+find_package(ad2etsi_converters REQUIRED)
+find_package(tf2 REQUIRED)
 find_package(tf2_ad2etsi_converters REQUIRED)
 # ...
 ament_target_dependencies(<YOUR_TARGET>
+  ad2etsi_converters
+  tf2
   tf2_ad2etsi_converters
   # ...
 )
