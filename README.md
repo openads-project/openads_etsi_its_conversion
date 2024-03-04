@@ -48,7 +48,7 @@ ad2etsi::cam2egodata(cam, egodata);
 ## tf2_ad2etsi_converters
 
 TF2, commonly used in ROS2 for its transformation capabilities between different frames, also provides a template to convert messages between different message types in its [convert.h](http://docs.ros.org/en/jade/api/tf2/html/convert_8h.html) header.
-This package specifies this template for all combinations available in the [ad2etsi_converters](ad2etsi-converters) package.
+This package specifies this template for all combinations listed [above](#list-of-currently-supported-conversions)
 
 ### How to use the package
 
@@ -81,7 +81,7 @@ tf2::convert(cam, egodata);
 
 ## ad2etsi_converter_node
 
-This package contains a Component that first shows, how to use the lib from the [ad2etsi_converters](ad2etsi-converters) package in one's own code, but can also perfectly be used to easily convert between message formats.
+This package contains a Component that first shows, how to use the lib from the [ad2etsi_converters](#ad2etsi-converters) package in one's own code, but can also perfectly be used to easily convert between message formats.
 
 ### How to use the package
 
