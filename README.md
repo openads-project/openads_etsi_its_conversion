@@ -81,7 +81,7 @@ tf2::convert(cam, egodata);
 
 ## ad2etsi_converter_node
 
-This package contains a Component that first shows, how to use the lib from the [ad2etsi_converters](#ad2etsi-converters) package in one's own code, but can also perfectly be used to easily convert between message formats.
+This package contains a Component that first shows, how to use the lib from the [ad2etsi_converters](#ad2etsi_converters) package in one's own code, but can also perfectly be used to easily convert between message formats.
 
 ### How to use the package
 
