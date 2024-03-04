@@ -21,14 +21,12 @@ def generate_launch_description():
     node_name_arg = DeclareLaunchArgument('node_name',
                                           default_value=node_name_default)
 
-    cam_in_arg = DeclareLaunchArgument('cam_in',
-                                        default_value='~/cam_in')
-    cam_out_arg = DeclareLaunchArgument('cam_out',
-                                        default_value='~/cam_out')
+    cam_in_arg = DeclareLaunchArgument('cam_in', default_value='~/cam_in')
+    cam_out_arg = DeclareLaunchArgument('cam_out', default_value='~/cam_out')
     egodata_in_arg = DeclareLaunchArgument('egodata_in',
-                                        default_value='~/egodata_in')
+                                           default_value='~/egodata_in')
     egodata_out_arg = DeclareLaunchArgument('egodata_out',
-                                        default_value='~/egodata_out')
+                                            default_value='~/egodata_out')
     startup_state_arg = DeclareLaunchArgument('startup_state',
                                               default_value='None')
 
@@ -43,8 +41,7 @@ def generate_launch_description():
         remappings=[('~/cam_in', LaunchConfiguration('cam_in')),
                     ('~/cam_out', LaunchConfiguration('cam_out')),
                     ('~/egodata_in', LaunchConfiguration('egodata_in')),
-                    ('~/egodata_out', LaunchConfiguration('egodata_out'))
-                    ],
+                    ('~/egodata_out', LaunchConfiguration('egodata_out'))],
         extra_arguments=[{
             'use_intra_process_comms': True
         }])
@@ -57,8 +54,8 @@ def generate_launch_description():
         composable_node_descriptions=[composable_node],
         output='screen',
         emulate_tty=True,
-        condition=LaunchConfigurationEquals('composable_node_container',
-                                            'own'))
+        condition=LaunchConfigurationEquals('composable_node_container', 'own'))
+
     ext_container = LoadComposableNodes(
         target_container=LaunchConfiguration('composable_node_container'),
         composable_node_descriptions=[composable_node],
@@ -69,12 +66,11 @@ def generate_launch_description():
         SetParameter(name='startup_state',
                      value=LaunchConfiguration('startup_state'),
                      condition=LaunchConfigurationNotEquals(
-                         'startup_state', "None")),
-        own_container,
-        ext_container
+                         'startup_state', "None")), own_container, ext_container
     ])
 
     return LaunchDescription([
-        params_arg, node_name_arg, cam_in_arg, cam_out_arg, egodata_in_arg, egodata_out_arg, startup_state_arg,
-        composable_node_container_arg, container_group
+        params_arg, node_name_arg, cam_in_arg, cam_out_arg, egodata_in_arg,
+        egodata_out_arg, startup_state_arg, composable_node_container_arg,
+        container_group
     ])

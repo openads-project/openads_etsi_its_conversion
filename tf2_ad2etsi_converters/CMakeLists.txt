@@ -52,14 +52,13 @@ install(TARGETS
 
 
 if(BUILD_TESTING)
-  find_package(ament_lint_auto REQUIRED)
+  # Dont use ament_clang_auto as that would include ament_clang_tidy, which needs the package to be built.
+  # But this header-only library does not need to be built.
+  find_package(ament_cmake_clang_format REQUIRED)
 
   # define ament_lint config files
   set(ament_cmake_clang_format_CONFIG_FILE ${CMAKE_CURRENT_SOURCE_DIR}/../.vscode/format/.clang-format)
-  set(ament_cmake_clang_tidy_CONFIG_FILE ${CMAKE_CURRENT_SOURCE_DIR}/../.vscode/lint/.clang-tidy)
-  set(ament_cmake_flake8_CONFIG_FILE ${CMAKE_CURRENT_SOURCE_DIR}/../.vscode/lint/ament_flake8.ini)
   
-  ament_lint_auto_find_test_dependencies()
 endif()
 
 
