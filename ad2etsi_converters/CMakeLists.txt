@@ -12,9 +12,6 @@ endif()
 
 # find dependencies
 find_package(ament_cmake REQUIRED)
-# uncomment the following section in order to fill in
-# further dependencies manually.
-# find_package(<dependency> REQUIRED)
 find_package(geometry_msgs REQUIRED)
 find_package(rclcpp REQUIRED)
 find_package(perception_msgs REQUIRED)
@@ -46,7 +43,7 @@ ament_target_dependencies(${TARGET_NAME}
 )
 
 ament_export_targets(${TARGET_NAME}Targets HAS_LIBRARY_TARGET)
-ament_export_dependencies(some_dependency)
+ament_export_dependencies(etsi_its_msgs etsi_its_msgs_utils geometry_msgs perception_msgs perception_msgs_utils rclcpp tf2 tf2_ros)
 
 install(DIRECTORY include/
   DESTINATION include
@@ -68,9 +65,9 @@ if(BUILD_TESTING)
   find_package(ament_lint_auto REQUIRED)
 
   # define ament_lint config files
-  set(ament_cmake_clang_format_CONFIG_FILE ${CMAKE_CURRENT_SOURCE_DIR}/.vscode/format/.clang-format)
-  set(ament_cmake_clang_tidy_CONFIG_FILE ${CMAKE_CURRENT_SOURCE_DIR}/.vscode/lint/.clang-tidy)
-  set(ament_cmake_flake8_CONFIG_FILE ${CMAKE_CURRENT_SOURCE_DIR}/.vscode/lint/ament_flake8.ini)
+  set(ament_cmake_clang_format_CONFIG_FILE ${CMAKE_CURRENT_SOURCE_DIR}/../.vscode/format/.clang-format)
+  set(ament_cmake_clang_tidy_CONFIG_FILE ${CMAKE_CURRENT_SOURCE_DIR}/../.vscode/lint/.clang-tidy)
+  set(ament_cmake_flake8_CONFIG_FILE ${CMAKE_CURRENT_SOURCE_DIR}/../.vscode/lint/ament_flake8.ini)
   
   ament_lint_auto_find_test_dependencies()
 endif()

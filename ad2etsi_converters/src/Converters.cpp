@@ -1,21 +1,20 @@
 #include <ad2etsi_converters/Converters.hpp>
 
+#include <etsi_its_msgs_utils/cam_access.hpp>
+#include <perception_msgs_utils/object_access.hpp>
+
 /**
- * @brief Namespace for sample node
+ * @brief Namespace for ad2etsi conversion functions
  *
  */
 namespace ad2etsi {
 
-perception_msgs::msg::EgoData cam2egodata(const etsi_its_cam_msgs::msg::CAM &cam) {
-  perception_msgs::msg::EgoData ego_data;
+void cam2egodata(const etsi_its_cam_msgs::msg::CAM &cam, perception_msgs::msg::EgoData &ego_data) {
   // TODO: Implement conversion
-  return ego_data;
 }
 
-etsi_its_cam_msgs::msg::CAM egodata2cam(const perception_msgs::msg::EgoData &ego_data) {
-  etsi_its_cam_msgs::msg::CAM cam;
+void egodata2cam(const perception_msgs::msg::EgoData &ego_data, etsi_its_cam_msgs::msg::CAM &cam) {
   // TODO: Implement conversion
-  return cam;
 }
 
 }  // namespace ad2etsi

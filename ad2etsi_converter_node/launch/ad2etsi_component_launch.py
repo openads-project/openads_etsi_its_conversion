@@ -13,31 +13,38 @@ def generate_launch_description():
 
     params_arg = DeclareLaunchArgument('params', default_value='params.yml')
     config = PathJoinSubstitution([
-        get_package_share_directory("ad2etsi"), "config",
+        get_package_share_directory("ad2etsi_converter_node"), "config",
         LaunchConfiguration('params')
     ])
 
-    node_name_default = 'ad2etsi_node'
+    node_name_default = 'ad2etsi_converter_node'
     node_name_arg = DeclareLaunchArgument('node_name',
                                           default_value=node_name_default)
 
-    input_topic_arg = DeclareLaunchArgument('input_topic',
-                                            default_value='~/topic')
-    output_topic_arg = DeclareLaunchArgument('output_topic',
-                                             default_value='~/topic')
-
+    cam_in_arg = DeclareLaunchArgument('cam_in',
+                                        default_value='~/cam_in')
+    cam_out_arg = DeclareLaunchArgument('cam_out',
+                                        default_value='~/cam_out')
+    egodata_in_arg = DeclareLaunchArgument('egodata_in',
+                                        default_value='~/egodata_in')
+    egodata_out_arg = DeclareLaunchArgument('egodata_out',
+                                        default_value='~/egodata_out')
     startup_state_arg = DeclareLaunchArgument('startup_state',
                                               default_value='None')
+
     composable_node_container_arg = DeclareLaunchArgument(
         'composable_node_container', default_value='own')
     composable_node = ComposableNode(
-        package='ad2etsi',
+        package='ad2etsi_converter_node',
         plugin='ad2etsi::'
-        'SampleNode',
+        'ConverterNode',
         name=LaunchConfiguration('node_name'),
         parameters=[config],
-        remappings=[('~/input_topic', LaunchConfiguration('input_topic')),
-                    ('~/output_topic', LaunchConfiguration('output_topic'))],
+        remappings=[('~/cam_in', LaunchConfiguration('cam_in')),
+                    ('~/cam_out', LaunchConfiguration('cam_out')),
+                    ('~/egodata_in', LaunchConfiguration('egodata_in')),
+                    ('~/egodata_out', LaunchConfiguration('egodata_out'))
+                    ],
         extra_arguments=[{
             'use_intra_process_comms': True
         }])
@@ -62,11 +69,12 @@ def generate_launch_description():
         SetParameter(name='startup_state',
                      value=LaunchConfiguration('startup_state'),
                      condition=LaunchConfigurationNotEquals(
-                         'startup_state', "None")), own_container,
+                         'startup_state', "None")),
+        own_container,
         ext_container
     ])
 
     return LaunchDescription([
-        params_arg, node_name_arg, input_topic_arg, output_topic_arg, startup_state_arg,
+        params_arg, node_name_arg, cam_in_arg, cam_out_arg, egodata_in_arg, egodata_out_arg, startup_state_arg,
         composable_node_container_arg, container_group
     ])
