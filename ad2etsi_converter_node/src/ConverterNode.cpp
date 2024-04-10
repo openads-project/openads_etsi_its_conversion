@@ -26,6 +26,9 @@ ConverterNode::ConverterNode(const rclcpp::NodeOptions& options)
     : rclcpp_lifecycle::LifecycleNode("ad2etsi_converter_node", options) {
   declareParameters();
 
+  tf_buffer_ = std::make_unique<tf2_ros::Buffer>(this->get_clock());
+  tf_listener_ = std::make_shared<tf2_ros::TransformListener>(*tf_buffer_);
+
   int startup_state = this->get_parameter("startup_state").as_int();
   if (startup_state > lifecycle_msgs::msg::State::PRIMARY_STATE_UNCONFIGURED) {
     trigger_transition(lifecycle_msgs::msg::Transition::TRANSITION_CONFIGURE);
@@ -133,7 +136,7 @@ void ConverterNode::camCallback(etsi_its_cam_msgs::msg::CAM::ConstSharedPtr msg)
 void ConverterNode::egoDataCallback(perception_msgs::msg::EgoData::ConstSharedPtr msg) {
   // convert the received message and publish the result
   etsi_its_cam_msgs::msg::CAM::UniquePtr cam = std::make_unique<etsi_its_cam_msgs::msg::CAM>();
-  ad2etsi::egodata2cam(*msg, *cam);
+  ad2etsi::egodata2cam(*msg, *cam, *tf_listener_.get(), *tf_buffer_.get());
   cam_publisher_->publish(std::move(cam));
 }
 

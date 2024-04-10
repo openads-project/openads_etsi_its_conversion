@@ -52,6 +52,9 @@ class ConverterNode : public rclcpp_lifecycle::LifecycleNode {
 
   rclcpp::Subscription<etsi_its_cam_msgs::msg::CAM>::SharedPtr cam_subscriber_;
   rclcpp::Subscription<perception_msgs::msg::EgoData>::SharedPtr egodata_subscriber_;
+
+  std::unique_ptr<tf2_ros::Buffer> tf_buffer_;
+  std::shared_ptr<tf2_ros::TransformListener> tf_listener_;
 };
 
 }  // namespace ad2etsi
