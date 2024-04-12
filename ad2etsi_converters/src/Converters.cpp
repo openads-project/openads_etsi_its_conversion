@@ -77,23 +77,18 @@ void egodata2cam(const perception_msgs::msg::EgoData &ego_data, etsi_its_cam_msg
   case 0: //Basic Vehicle
   {
     // Set Heading
-    double heading_val = perception_msgs::object_access::getYaw(state);
-    geometry_msgs::msg::Vector3 vel = perception_msgs::object_access::getVelocityXYZ(state);
-    if (vel.x != 0 || vel.y != 0) {
-      heading_val = std::atan2(vel.y, vel.x);
-      // Limit to two pi
-      heading_val = std::fmod(heading_val, 2 * M_PI);
-      if (heading_val < 0) {
-        heading_val += 2 * M_PI;
-      }
-    }
+    // convert and crop heading to etsi range [0,360]
+    double heading_val = 90 - perception_msgs::object_access::getYawInDeg(state);
+    if (heading_val > 360) heading_val -= 360;
+    if (heading_val < 0) heading_val += 360;
+
     etsi_its_cam_msgs::access::setHeading(cam, heading_val);
 
     RCLCPP_INFO_STREAM(rclcpp::get_logger("ad2etsi_converter_node"), "Heading: " << cam.cam.cam_parameters.high_frequency_container.basic_vehicle_container_high_frequency.heading.heading_value.value);
     RCLCPP_INFO(rclcpp::get_logger("ad2etsi_converter_node"), "Heading done");
 
     // Set Speed
-    double speed_val = std::sqrt(pow(vel.x, 2) + pow(vel.y, 2) + pow(vel.z, 2));
+    double speed_val = perception_msgs::object_access::getVelocityMagnitude(state);
     etsi_its_cam_msgs::access::setSpeed(cam, speed_val);
 
     RCLCPP_INFO_STREAM(rclcpp::get_logger("ad2etsi_converter_node"), "Speed: " << cam.cam.cam_parameters.high_frequency_container.basic_vehicle_container_high_frequency.speed.speed_value.value);
