@@ -9,11 +9,134 @@
  */
 namespace ad2etsi {
 
-void cam2egodata(const etsi_its_cam_msgs::msg::CAM &cam, perception_msgs::msg::EgoData &ego_data) {
-  // TODO: Implement conversion
+void cam2egodata(const etsi_its_cam_msgs::msg::CAM &cam, perception_msgs::msg::EgoData &ego_data, tf2_ros::Buffer &tf_buffer_) {
+  RCLCPP_INFO(rclcpp::get_logger("ad2etsi_converter_node"), "CONVERTING CAM TO EGO DATA");
+
+  // Set Header TODO -> reverse engineer from the setter function
+  uint16_t generation_delta_time_val = etsi_its_cam_msgs::access::getGenerationDeltaTimeValue(cam);
+  RCLCPP_INFO_STREAM(rclcpp::get_logger("ad2etsi_converter_node"), "Generation Delta Time: " << generation_delta_time_val);
+  // TODO
+  RCLCPP_INFO(rclcpp::get_logger("ad2etsi_converter_node"), "Header done");
+
+
+  // Set Vehicle ID
+  uint32_t vehicle_id = etsi_its_cam_msgs::access::getStationID(cam);
+  ego_data.vehicle_id = vehicle_id;
+  RCLCPP_INFO(rclcpp::get_logger("ad2etsi_converter_node"), "Vehicle ID done");
+
+
+  // Set State
+
+    // Set Header -> reverse engineer from the setter function
+    //TODO
+
+    // Set Model ID (TODO)
+
+    // Set Sensor ID (TODO)
+
+    // Set Classification 
+    // -> classification is taken as the highest probability classification (100% probability)
+    // -> classification enum is considered to be the same as the CAM station type enum
+    uint8_t classification = etsi_its_cam_msgs::access::getStationType(cam);
+    ego_data.state.classifications[0].type = classification;
+    ego_data.state.classifications[0].probability = 1.0;
+
+    RCLCPP_INFO(rclcpp::get_logger("ad2etsi_converter_node"), "Classification done");
+
+    // Set Reference Point (TODO)
+
+    // Set Position
+    double latitude = etsi_its_cam_msgs::access::getLatitude(cam);
+    double longitude = etsi_its_cam_msgs::access::getLongitude(cam);
+    double altitude = etsi_its_cam_msgs::access::getAltitude(cam);
+    RCLCPP_INFO_STREAM(rclcpp::get_logger("ad2etsi_converter_node"), "Latitude: " << latitude);
+    RCLCPP_INFO_STREAM(rclcpp::get_logger("ad2etsi_converter_node"), "Longitude: " << longitude);
+    RCLCPP_INFO_STREAM(rclcpp::get_logger("ad2etsi_converter_node"), "Altitude: " << altitude);
+
+    int zone = 32;
+    bool is_northp = true;
+    geometry_msgs::msg::PointStamped point_stamped_utm = etsi_its_cam_msgs::access::getUTMPosition(cam, zone, is_northp);
+    RCLCPP_INFO_STREAM(rclcpp::get_logger("ad2etsi_converter_node"), "UTM E: " << point_stamped_utm.point.x);
+    RCLCPP_INFO_STREAM(rclcpp::get_logger("ad2etsi_converter_node"), "UTM N: " << point_stamped_utm.point.y);
+    RCLCPP_INFO_STREAM(rclcpp::get_logger("ad2etsi_converter_node"), "UTM Z: " << point_stamped_utm.point.z);
+
+    geometry_msgs::msg::TransformStamped tf;
+    geometry_msgs::msg::PointStamped point_stamped;
+
+    try {
+        tf = tf_buffer_.lookupTransform("utm_32N", "map", tf2::TimePointZero);
+        tf2::doTransform(point_stamped_utm, point_stamped, tf);
+    } catch (const tf2::TransformException &ex) {
+        RCLCPP_ERROR_STREAM(rclcpp::get_logger("ad2etsi_converter_node"), "Could not transform map to utm_32N: " << ex.what());
+        return;
+    }
+    perception_msgs::object_access::setPosition(ego_data, point_stamped.point);
+    RCLCPP_INFO_STREAM(rclcpp::get_logger("ad2etsi_converter_node"), "X: " << perception_msgs::object_access::getX(ego_data));
+    RCLCPP_INFO_STREAM(rclcpp::get_logger("ad2etsi_converter_node"), "Y: " << perception_msgs::object_access::getY(ego_data));
+    RCLCPP_INFO_STREAM(rclcpp::get_logger("ad2etsi_converter_node"), "Z: " << perception_msgs::object_access::getZ(ego_data));
+
+    RCLCPP_INFO(rclcpp::get_logger("ad2etsi_converter_node"), "Position done");
+
+    // Set Heading
+    double heading_val = etsi_its_cam_msgs::access::getHeading(cam);
+    RCLCPP_INFO_STREAM(rclcpp::get_logger("ad2etsi_converter_node"), "Heading: " << heading_val);
+    
+    perception_msgs::object_access::setYaw(ego_data, 90 - heading_val);
+    
+    RCLCPP_INFO(rclcpp::get_logger("ad2etsi_converter_node"), "Heading done");
+
+    // Set Velocity
+    double velocity_val = etsi_its_cam_msgs::access::getSpeed(cam);
+    RCLCPP_INFO_STREAM(rclcpp::get_logger("ad2etsi_converter_node"), "Velocity Magnitude: " << velocity_val);
+
+    geometry_msgs::msg::Vector3 velocity;
+    double yaw = perception_msgs::object_access::getYaw(ego_data);
+    velocity.x = velocity_val * cos(yaw);
+    velocity.y = velocity_val * sin(yaw); 
+    velocity.z = 0.0;
+
+    perception_msgs::object_access::setVelocity(ego_data, velocity);
+
+    RCLCPP_INFO(rclcpp::get_logger("ad2etsi_converter_node"), "Velocity done");
+
+    // Set Acceleration
+    double lon_accel = etsi_its_cam_msgs::access::getLongitudinalAcceleration(cam);
+    RCLCPP_INFO_STREAM(rclcpp::get_logger("ad2etsi_converter_node"), "Longitudinal Acc: " << lon_accel);
+    perception_msgs::object_access::setAccLon(ego_data, lon_accel);
+    RCLCPP_INFO(rclcpp::get_logger("ad2etsi_converter_node"), "Long Acc done");
+
+    try {
+      double lat_accel = etsi_its_cam_msgs::access::getLateralAcceleration(cam);
+      RCLCPP_INFO_STREAM(rclcpp::get_logger("ad2etsi_converter_node"), "Lateral Acc: " << lat_accel);
+      perception_msgs::object_access::setAccLat(ego_data, lat_accel);
+      RCLCPP_INFO(rclcpp::get_logger("ad2etsi_converter_node"), "Lat Acc done");
+    }
+    catch (std::invalid_argument& e) {
+      RCLCPP_ERROR_STREAM(rclcpp::get_logger("ad2etsi_converter_node"), "Lateral Acceleration cannot be set: " << e.what());
+    }
+
+  // Set Length, Width (no Height)
+  double length = etsi_its_cam_msgs::access::getVehicleLength(cam);
+  double width = etsi_its_cam_msgs::access::getVehicleWidth(cam);
+  
+  RCLCPP_INFO_STREAM(rclcpp::get_logger("ad2etsi_converter_node"), "Length: " << length);
+  RCLCPP_INFO_STREAM(rclcpp::get_logger("ad2etsi_converter_node"), "Width: " << width);
+
+  perception_msgs::object_access::setLength(ego_data, length);
+  perception_msgs::object_access::setWidth(ego_data, width);
+
+  RCLCPP_INFO(rclcpp::get_logger("ad2etsi_converter_node"), "Length and Width done");
+
+  // Set Exterior Lights (TODO)
+
+  // Set the other variables -> see basic, high and low frequency containers in the CAM message
+
+
 }
 
-void egodata2cam(const perception_msgs::msg::EgoData &ego_data, etsi_its_cam_msgs::msg::CAM &cam, tf2_ros::TransformListener &tf_listener_, tf2_ros::Buffer &tf_buffer_) {
+void egodata2cam(const perception_msgs::msg::EgoData &ego_data, etsi_its_cam_msgs::msg::CAM &cam, tf2_ros::Buffer &tf_buffer_) {
+  RCLCPP_INFO(rclcpp::get_logger("ad2etsi_converter_node"), "CONVERTING EGO DATA TO CAM");
+
   perception_msgs::msg::ObjectState state = ego_data.state;
 
   // Set ITS PDU Header
@@ -33,7 +156,7 @@ void egodata2cam(const perception_msgs::msg::EgoData &ego_data, etsi_its_cam_msg
   
   // Basic Container
   // Set StationType
-  int station_type = perception_msgs::object_access::getClassWithHighestProbability(state).type;
+  uint8_t station_type = perception_msgs::object_access::getClassWithHighestProbability(state).type;
   etsi_its_cam_msgs::access::setStationType(cam, station_type);
   RCLCPP_INFO(rclcpp::get_logger("ad2etsi_converter_node"), "Station Type done");
 
@@ -41,9 +164,17 @@ void egodata2cam(const perception_msgs::msg::EgoData &ego_data, etsi_its_cam_msg
   // Transform the frame to utm_32N
   geometry_msgs::msg::TransformStamped tf;
   geometry_msgs::msg::Point point = perception_msgs::object_access::getPosition(state);
-  geometry_msgs::msg::PointStamped point_stamped, point_stamped_utm;
+  geometry_msgs::msg::Vector3 offset = state.reference_point.translation_to_geometric_center; //TODO: Check if this is the correct offset
+  point.x += offset.x;
+  point.y += offset.y;
+  point.z += offset.z;
+  RCLCPP_INFO_STREAM(rclcpp::get_logger("ad2etsi_converter_node"), "Offset X: " << offset.x);
+  RCLCPP_INFO_STREAM(rclcpp::get_logger("ad2etsi_converter_node"), "Offset Y: " << offset.y);
+  RCLCPP_INFO_STREAM(rclcpp::get_logger("ad2etsi_converter_node"), "Offset Z: " << offset.z);
+  geometry_msgs::msg::PointStamped point_stamped;
   point_stamped.point = point;
   point_stamped.header = ego_data.header;
+  geometry_msgs::msg::PointStamped point_stamped_utm;
 
   try {
       tf = tf_buffer_.lookupTransform("utm_32N", "map", tf2::TimePointZero);
@@ -160,7 +291,7 @@ void egodata2cam(const perception_msgs::msg::EgoData &ego_data, etsi_its_cam_msg
     std::vector<bool> exterior_lights = {false, false, false, false, false, false, false, false}; //TODO: Get from ego_data
     etsi_its_cam_msgs::access::setExteriorLights(cam, exterior_lights);
     RCLCPP_INFO(rclcpp::get_logger("ad2etsi_converter_node"), "Exterior Lights done");
-  } catch (std::invalid_argument e) {
+  } catch (std::invalid_argument& e) {
     RCLCPP_ERROR_STREAM(rclcpp::get_logger("ad2etsi_converter_node"), "Exterior Lights cannot be set: " << e.what());
   }
 

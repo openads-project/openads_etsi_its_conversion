@@ -124,7 +124,7 @@ rcl_interfaces::msg::SetParametersResult ConverterNode::parametersCallback(
 void ConverterNode::camCallback(etsi_its_cam_msgs::msg::CAM::ConstSharedPtr msg) {
   // convert the received message and publish the result
   perception_msgs::msg::EgoData::UniquePtr egodata = std::make_unique<perception_msgs::msg::EgoData>();
-  ad2etsi::cam2egodata(*msg, *egodata);
+  ad2etsi::cam2egodata(*msg, *egodata, *tf_buffer_.get());
   egodata_publisher_->publish(std::move(egodata));
 }
 
@@ -136,7 +136,7 @@ void ConverterNode::camCallback(etsi_its_cam_msgs::msg::CAM::ConstSharedPtr msg)
 void ConverterNode::egoDataCallback(perception_msgs::msg::EgoData::ConstSharedPtr msg) {
   // convert the received message and publish the result
   etsi_its_cam_msgs::msg::CAM::UniquePtr cam = std::make_unique<etsi_its_cam_msgs::msg::CAM>();
-  ad2etsi::egodata2cam(*msg, *cam, *tf_listener_.get(), *tf_buffer_.get());
+  ad2etsi::egodata2cam(*msg, *cam, *tf_buffer_.get());
   cam_publisher_->publish(std::move(cam));
 }
 
