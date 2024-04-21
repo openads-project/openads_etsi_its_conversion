@@ -126,6 +126,8 @@ void cam2egodata(const etsi_its_cam_msgs::msg::CAM &cam, perception_msgs::msg::E
       ego_data.trajectory_past[i] = trajectory_past[i];
     }
 
+    RCLCPP_INFO(rclcpp::get_logger("ad2etsi_converter_node"), "Trajectory Past done");
+
     // Set Heading
     double heading_val = etsi_its_cam_msgs::access::getHeading(cam);
     RCLCPP_INFO_STREAM(rclcpp::get_logger("ad2etsi_converter_node"), "Heading: " << heading_val);
@@ -351,8 +353,43 @@ void egodata2cam(const perception_msgs::msg::EgoData &ego_data, etsi_its_cam_msg
     RCLCPP_ERROR_STREAM(rclcpp::get_logger("ad2etsi_converter_node"), "Exterior Lights cannot be set: " << e.what());
   }
 
-  // Set PathHistory TODO
+  // Set PathHistory
+  std::vector<ReferencePosition> past_reference_points;
+  PathHistory path_history;
+  for (size_t i = 0; i < ego_data.trajectory_past.size(); i++) {
+    geometry_msgs::msg::PointStamped point_stamped;
+    point_stamped.point = perception_msgs::object_access::getPosition(ego_data.trajectory_past[i]);
+    point_stamped.header = ego_data.trajectory_past[i].header;
 
+    geometry_msgs::msg::PointStamped point_stamped_utm;
+    try {
+        tf = tf_buffer_.lookupTransform("utm_32N", "map", tf2::TimePointZero);
+        tf2::doTransform(point_stamped, point_stamped_utm, tf);
+    } catch (const tf2::TransformException &ex) {
+        RCLCPP_ERROR_STREAM(rclcpp::get_logger("ad2etsi_converter_node"), "Could not transform map to utm_32N: " << ex.what());
+        return;
+    }
+    ReferencePosition ref_pos_temp;
+    etsi_its_msgs::cdd_access::setFromUTMPosition(ref_pos_temp, point_stamped_utm, zone, is_northp);
+    past_reference_points.push_back(ref_pos_temp);
+  }
+
+  std::vector<PathPoint> path_points_array;
+  path_points_array.reserve(past_reference_points.size());
+  path_points_array[0].path_position.delta_latitude.value = etsi_its_cam_msgs::access::getLatitude(cam) - past_reference_points[0].latitude.value;
+  path_points_array[0].path_position.delta_longitude.value = etsi_its_cam_msgs::access::getLongitude(cam) - past_reference_points[0].longitude.value;
+  path_points_array[0].path_position.delta_altitude.value = etsi_its_cam_msgs::access::getAltitude(cam) - past_reference_points[0].altitude.altitude_value.value;
+
+  for (size_t i = 1; i < past_reference_points.size(); i++) {
+    path_points_array[i].path_position.delta_latitude.value = past_reference_points[i-1].latitude.value - past_reference_points[i].latitude.value;
+    path_points_array[i].path_position.delta_longitude.value = past_reference_points[i-1].longitude.value - past_reference_points[i].longitude.value;
+    path_points_array[i].path_position.delta_altitude.value = past_reference_points[i-1].altitude.altitude_value.value - past_reference_points[i].altitude.altitude_value.value;
+  }
+
+  for (size_t i = 0; i < path_points_array.size(); i++) {
+    cam.cam.cam_parameters.low_frequency_container.basic_vehicle_container_low_frequency.path_history.array[i] = path_points_array[i];
+  }
+  RCLCPP_INFO(rclcpp::get_logger("ad2etsi_converter_node"), "Path History done");
 
   // Special Container -> first of all: vehicle role? TODO
   // TODO: Implement
