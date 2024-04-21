@@ -13,11 +13,19 @@ void cam2egodata(const etsi_its_cam_msgs::msg::CAM &cam, perception_msgs::msg::E
   RCLCPP_INFO(rclcpp::get_logger("ad2etsi_converter_node"), "CONVERTING CAM TO EGO DATA");
 
   // Set Header TODO -> reverse engineer from the setter function
-  uint16_t generation_delta_time_val = etsi_its_cam_msgs::access::getGenerationDeltaTimeValue(cam);
-  RCLCPP_INFO_STREAM(rclcpp::get_logger("ad2etsi_converter_node"), "Generation Delta Time: " << generation_delta_time_val);
-  // TODO
+  GenerationDeltaTime generation_delta_time = etsi_its_cam_msgs::access::getGenerationDeltaTime(cam);
+  RCLCPP_INFO_STREAM(rclcpp::get_logger("ad2etsi_converter_node"), "Generation Delta Time: " << generation_delta_time.value);
+  TimestampIts t_its_estimate;
+  t_its_estimate.value = 0.1; //TODO: What value for estimated time to calculate the corresponding generation from? (in ms)
+  uint64_t unix_nanosecs_total = etsi_its_cam_msgs::access::getUnixNanosecondsFromGenerationDeltaTime(generation_delta_time, t_its_estimate /*, etsi_its_msgs::getLeapSecondInsertionsSince2004((uint64_t)ego_data.header.stamp.sec)*/); //TODO: Leap seconds
+  uint64_t unix_secs = unix_nanosecs_total / 1e9;
+  uint64_t unix_nsecs = unix_nanosecs_total % (uint64_t)1e9;
+  ego_data.header.stamp.sec = unix_secs;
+  ego_data.header.stamp.nanosec = unix_nsecs;
+  RCLCPP_INFO_STREAM(rclcpp::get_logger("ad2etsi_converter_node"), "Unix Secs: " << ego_data.header.stamp.sec);
+  RCLCPP_INFO_STREAM(rclcpp::get_logger("ad2etsi_converter_node"), "Unix Nsecs: " << ego_data.header.stamp.nanosec);
   RCLCPP_INFO(rclcpp::get_logger("ad2etsi_converter_node"), "Header done");
-
+  //How are we going to get the leap seconds and the estimate offset from the t_its if we dont know the unix milliseconds?
 
   // Set Vehicle ID
   uint32_t vehicle_id = etsi_its_cam_msgs::access::getStationID(cam);
@@ -28,11 +36,12 @@ void cam2egodata(const etsi_its_cam_msgs::msg::CAM &cam, perception_msgs::msg::E
   // Set State
 
     // Set Header -> reverse engineer from the setter function
-    //TODO
+    ego_data.state.header.stamp.sec = unix_secs;
+    ego_data.state.header.stamp.nanosec = unix_nsecs;
 
-    // Set Model ID (TODO)
+    // Set Model ID (TODO: no info in cam)
 
-    // Set Sensor ID (TODO)
+    // Set Sensor ID (TODO: no info in cam)
 
     // Set Classification 
     // -> classification is taken as the highest probability classification (100% probability)
@@ -43,7 +52,7 @@ void cam2egodata(const etsi_its_cam_msgs::msg::CAM &cam, perception_msgs::msg::E
 
     RCLCPP_INFO(rclcpp::get_logger("ad2etsi_converter_node"), "Classification done");
 
-    // Set Reference Point (TODO)
+    // Set Reference Point (TODO: no info in cam)
 
     // Set Position
     double latitude = etsi_its_cam_msgs::access::getLatitude(cam);
@@ -76,6 +85,46 @@ void cam2egodata(const etsi_its_cam_msgs::msg::CAM &cam, perception_msgs::msg::E
     RCLCPP_INFO_STREAM(rclcpp::get_logger("ad2etsi_converter_node"), "Z: " << perception_msgs::object_access::getZ(ego_data));
 
     RCLCPP_INFO(rclcpp::get_logger("ad2etsi_converter_node"), "Position done");
+
+    // Set Trajectory Past
+    PathHistory path_history = cam.cam.cam_parameters.low_frequency_container.basic_vehicle_container_low_frequency.path_history;
+    std::vector<etsi_its_cam_msgs::msg::ReferencePosition> path_positions;
+    path_positions.reserve(path_history.array.size());
+    ReferencePosition ref_pos_temp;
+    ref_pos_temp.latitude.value = path_history.array[0].path_position.delta_latitude.value + latitude;
+    ref_pos_temp.longitude.value = path_history.array[0].path_position.delta_longitude.value + longitude;
+    ref_pos_temp.altitude.altitude_value.value = path_history.array[0].path_position.delta_altitude.value + altitude;
+    path_positions.push_back(ref_pos_temp);
+    for (size_t i = 0; i < path_history.array.size(); i++) {
+      ref_pos_temp.latitude.value = path_history.array[i].path_position.delta_latitude.value + path_positions[i-1].latitude.value;
+      ref_pos_temp.longitude.value = path_history.array[i].path_position.delta_longitude.value + path_positions[i-1].longitude.value;
+      ref_pos_temp.altitude.altitude_value.value = path_history.array[i].path_position.delta_altitude.value + path_positions[i-1].altitude.altitude_value.value;
+      path_positions.push_back(ref_pos_temp);
+    }
+
+    std::vector<perception_msgs::msg::ObjectState> trajectory_past;
+
+    for(size_t i = 0; i < path_positions.size(); i++) {
+
+      geometry_msgs::msg::PointStamped point_stamped_utm_path_temp  = etsi_its_msgs::cdd_access::getUTMPosition(path_positions[i], zone, is_northp);
+      geometry_msgs::msg::PointStamped point_stamped_path_temp;
+
+      try {
+          tf = tf_buffer_.lookupTransform("utm_32N", "map", tf2::TimePointZero);
+          tf2::doTransform(point_stamped_utm_path_temp, point_stamped_path_temp, tf);
+      } catch (const tf2::TransformException &ex) {
+          RCLCPP_ERROR_STREAM(rclcpp::get_logger("ad2etsi_converter_node"), "Could not transform map to utm_32N: " << ex.what());
+          return;
+      }
+      perception_msgs::msg::ObjectState state;
+      perception_msgs::object_access::setPosition(state, point_stamped_path_temp.point);
+      trajectory_past.push_back(state);
+
+    }
+
+    for(size_t i = 0; i < trajectory_past.size(); i++) {
+      ego_data.trajectory_past[i] = trajectory_past[i];
+    }
 
     // Set Heading
     double heading_val = etsi_its_cam_msgs::access::getHeading(cam);
@@ -115,7 +164,14 @@ void cam2egodata(const etsi_its_cam_msgs::msg::CAM &cam, perception_msgs::msg::E
       RCLCPP_ERROR_STREAM(rclcpp::get_logger("ad2etsi_converter_node"), "Lateral Acceleration cannot be set: " << e.what());
     }
 
-  // Set Length, Width (no Height)
+    // Set Yaw Rate
+    int16_t yaw_rate = cam.cam.cam_parameters.high_frequency_container.basic_vehicle_container_high_frequency.yaw_rate.yaw_rate_value.value;
+    RCLCPP_INFO_STREAM(rclcpp::get_logger("ad2etsi_converter_node"), "Yaw Rate CAM: " << yaw_rate);
+    perception_msgs::object_access::setYawRate(ego_data, yaw_rate);
+    RCLCPP_INFO_STREAM(rclcpp::get_logger("ad2etsi_converter_node"), "Yaw Rate EgoData: " << perception_msgs::object_access::getYawRate(ego_data));
+    RCLCPP_INFO(rclcpp::get_logger("ad2etsi_converter_node"), "Yaw Rate done");
+
+  // Set Length, Width (TODO: no Height)
   double length = etsi_its_cam_msgs::access::getVehicleLength(cam);
   double width = etsi_its_cam_msgs::access::getVehicleWidth(cam);
   
@@ -127,7 +183,7 @@ void cam2egodata(const etsi_its_cam_msgs::msg::CAM &cam, perception_msgs::msg::E
 
   RCLCPP_INFO(rclcpp::get_logger("ad2etsi_converter_node"), "Length and Width done");
 
-  // Set Exterior Lights (TODO)
+  // Set Exterior Lights (TODO: no info in cam)
 
   // Set the other variables -> see basic, high and low frequency containers in the CAM message
 
@@ -144,7 +200,7 @@ void egodata2cam(const perception_msgs::msg::EgoData &ego_data, etsi_its_cam_msg
   etsi_its_cam_msgs::access::setItsPduHeader(cam, station_id /*, protocol_version = 0*/);
   RCLCPP_INFO(rclcpp::get_logger("ad2etsi_converter_node"), "Header done");
 
-  // Set GenerationDeltaTime TODO -> Exception:  what():  TimestampIts value is out of range (0...4398046511103)!
+  // Set GenerationDeltaTime
 
   uint64_t unix_nanosecs = ego_data.header.stamp.sec * 1e9 + ego_data.header.stamp.nanosec;
   RCLCPP_INFO_STREAM(rclcpp::get_logger("ad2etsi_converter_node"), "Unix Nanosecs: " << unix_nanosecs);
