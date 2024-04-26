@@ -8,7 +8,7 @@
 
 namespace ad2etsi {
 
-void cam2egodata(const etsi_its_cam_msgs::msg::CAM &cam, perception_msgs::msg::EgoData &ego_data, tf2_ros::Buffer& tf_buffer_);
+void cam2egodata(const etsi_its_cam_msgs::msg::CAM &cam, perception_msgs::msg::EgoData &ego_data, tf2_ros::Buffer& tf_buffer_, uint64_t now_in_seconds);
 
 void egodata2cam(const perception_msgs::msg::EgoData &ego_data, etsi_its_cam_msgs::msg::CAM &cam, tf2_ros::Buffer& tf_buffer_);
 

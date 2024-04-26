@@ -13,7 +13,7 @@
 
 namespace ad2etsi {
 // constants
-const std::string ConverterNode::kInputTopicCam = "~/cam_in";
+const std::string ConverterNode::kInputTopicCam = "/etsi_its_conversion/cam/out"; //original name: "~/cam_in";
 const std::string ConverterNode::kOutputTopicCam = "~/cam_out";
 const std::string ConverterNode::kInputTopicEgoData = "/ego_data"; //original name: "~/egodata_in";
 const std::string ConverterNode::kOutputTopicEgoData = "~/egodata_out";
@@ -124,7 +124,7 @@ rcl_interfaces::msg::SetParametersResult ConverterNode::parametersCallback(
 void ConverterNode::camCallback(etsi_its_cam_msgs::msg::CAM::ConstSharedPtr msg) {
   // convert the received message and publish the result
   perception_msgs::msg::EgoData::UniquePtr egodata = std::make_unique<perception_msgs::msg::EgoData>();
-  ad2etsi::cam2egodata(*msg, *egodata, *tf_buffer_.get());
+  ad2etsi::cam2egodata(*msg, *egodata, *tf_buffer_.get(), this->now().seconds());
   egodata_publisher_->publish(std::move(egodata));
 }
 
