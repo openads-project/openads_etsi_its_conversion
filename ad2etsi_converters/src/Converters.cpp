@@ -80,7 +80,7 @@ void cam2egodata(const etsi_its_cam_msgs::msg::CAM &cam, perception_msgs::msg::E
     geometry_msgs::msg::PointStamped point_stamped;
 
     try {
-        tf = tf_buffer_.lookupTransform("utm_32N", "map", tf2::TimePointZero);
+        tf = tf_buffer_.lookupTransform("map", "utm_32N", ego_data.header.stamp, rclcpp::Duration::from_seconds(0.01));
         tf2::doTransform(point_stamped_utm, point_stamped, tf);
     } catch (const tf2::TransformException &ex) {
         RCLCPP_ERROR_STREAM(rclcpp::get_logger("ad2etsi_converter_node"), "C->E: Could not transform map to utm_32N: " << ex.what());
@@ -90,6 +90,8 @@ void cam2egodata(const etsi_its_cam_msgs::msg::CAM &cam, perception_msgs::msg::E
     RCLCPP_INFO_STREAM(rclcpp::get_logger("ad2etsi_converter_node"), "Yp: " << point_stamped.point.y);
     RCLCPP_INFO_STREAM(rclcpp::get_logger("ad2etsi_converter_node"), "Zp: " << point_stamped.point.z); */
 
+    ego_data.header.frame_id = "map";
+    ego_data.state.header.frame_id = "map";
     perception_msgs::object_access::setPosition(ego_data, point_stamped.point);
 
     RCLCPP_INFO_STREAM(rclcpp::get_logger("ad2etsi_converter_node"), "C->E: X: " << perception_msgs::object_access::getX(ego_data));
@@ -200,17 +202,17 @@ void cam2egodata(const etsi_its_cam_msgs::msg::CAM &cam, perception_msgs::msg::E
     RCLCPP_INFO_STREAM(rclcpp::get_logger("ad2etsi_converter_node"), "C->E: Yaw Rate egodata: " << perception_msgs::object_access::getYawRate(ego_data));
     RCLCPP_INFO(rclcpp::get_logger("ad2etsi_converter_node"), "C->E: Yaw Rate done");
 
-/*   // Set Length, Width (TODO: no length, width, height value for EgoData)
+   // Set Length, Width (TODO: no length, width, height value for EgoData)
   double length = etsi_its_cam_msgs::access::getVehicleLength(cam);
   double width = etsi_its_cam_msgs::access::getVehicleWidth(cam);
   
   RCLCPP_INFO_STREAM(rclcpp::get_logger("ad2etsi_converter_node"), "Length: " << length);
   RCLCPP_INFO_STREAM(rclcpp::get_logger("ad2etsi_converter_node"), "Width: " << width);
 
-  perception_msgs::object_access::setLength(ego_data, length);
-  perception_msgs::object_access::setWidth(ego_data, width);
+  ego_data.length = length;
+  ego_data.width = width;
 
-  RCLCPP_INFO(rclcpp::get_logger("ad2etsi_converter_node"), "Length and Width done"); */
+  RCLCPP_INFO(rclcpp::get_logger("ad2etsi_converter_node"), "Length and Width done"); 
 
   // Set Exterior Lights (TODO: no info in cam)
 
@@ -262,7 +264,7 @@ void egodata2cam(const perception_msgs::msg::EgoData &ego_data, etsi_its_cam_msg
   geometry_msgs::msg::PointStamped point_stamped_utm;
 
   try {
-      tf = tf_buffer_.lookupTransform("utm_32N", "map", tf2::TimePointZero);
+      tf = tf_buffer_.lookupTransform("utm_32N", "map", ego_data.header.stamp, rclcpp::Duration::from_seconds(0.01));
       tf2::doTransform(point_stamped, point_stamped_utm, tf);
   } catch (const tf2::TransformException &ex) {
       RCLCPP_ERROR_STREAM(rclcpp::get_logger("ad2etsi_converter_node"), "E->C: Could not transform map to utm_32N: " << ex.what());
