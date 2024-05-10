@@ -161,13 +161,13 @@ itude.value = path_history.array[0].path_position.delta_longitude.value + longit
     double velocity_val = etsi_its_cam_msgs::access::getSpeed(cam);
     RCLCPP_INFO_STREAM(rclcpp::get_logger("ad2etsi_converter_node"), "C->E: Velocity Magnitude cam: " << velocity_val);
 
-    geometry_msgs::msg::Vector3 velocity;
+/*     geometry_msgs::msg::Vector3 velocity;
     double yaw = perception_msgs::object_access::getYaw(ego_data);
     velocity.x = velocity_val * cos(yaw);
     velocity.y = velocity_val * sin(yaw); 
-    velocity.z = 0.0;
+    velocity.z = 0.0; */
 
-    perception_msgs::object_access::setVelocity(ego_data, velocity);
+    perception_msgs::object_access::setVelLon(ego_data, velocity_val);
     RCLCPP_INFO_STREAM(rclcpp::get_logger("ad2etsi_converter_node"), "C->E: Velocity X egodata: " << perception_msgs::object_access::getVelocity(ego_data).x);
     RCLCPP_INFO_STREAM(rclcpp::get_logger("ad2etsi_converter_node"), "C->E: Velocity Y egodata: " << perception_msgs::object_access::getVelocity(ego_data).y);
     RCLCPP_INFO_STREAM(rclcpp::get_logger("ad2etsi_converter_node"), "C->E: Velocity Z egodata: " << perception_msgs::object_access::getVelocity(ego_data).z);
