@@ -1,0 +1,5 @@
+lanelet2_map_server:
+  ros__parameters:
+     map_filepath: "src/target/ad2etsi_converter_node/maps/aseag.osm"
+     origin_lat: 50.785638
+     origin_lon: 6.128974
