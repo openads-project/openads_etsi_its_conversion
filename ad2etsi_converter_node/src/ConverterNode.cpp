@@ -124,8 +124,12 @@ rcl_interfaces::msg::SetParametersResult ConverterNode::parametersCallback(
 void ConverterNode::camCallback(etsi_its_cam_msgs::msg::CAM::ConstSharedPtr msg) {
   // convert the received message and publish the result
   perception_msgs::msg::EgoData::UniquePtr egodata = std::make_unique<perception_msgs::msg::EgoData>();
-  ad2etsi::cam2egodata(*msg, *egodata, *tf_buffer_.get(), this->now().seconds());
-  egodata_publisher_->publish(std::move(egodata));
+  try{
+    ad2etsi::cam2egodata(*msg, *egodata, *tf_buffer_.get(), this->now().seconds());
+    egodata_publisher_->publish(std::move(egodata));
+  } catch (const std::exception& e) {
+    RCLCPP_ERROR(this->get_logger(), "Error converting CAM to EgoData: %s", e.what());
+  }
 }
 
 /**
