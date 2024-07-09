@@ -25,6 +25,7 @@ void cam2egodata(const etsi_its_cam_msgs::msg::CAM &cam, perception_msgs::msg::E
   const uint64_t unix_nsecs = unix_nanosecs_total % 1000000000ul;
   ego_data.header.stamp.sec = unix_secs;
   ego_data.header.stamp.nanosec = unix_nsecs;
+
   RCLCPP_DEBUG_STREAM(rclcpp::get_logger("ad2etsi_converter_node"), "C->E: Unix Nanosecs: " << ego_data.header.stamp.sec << "." << std::setfill('0') << std::setw(9) << ego_data.header.stamp.nanosec);
 
   // Set Vehicle ID
@@ -35,6 +36,7 @@ void cam2egodata(const etsi_its_cam_msgs::msg::CAM &cam, perception_msgs::msg::E
 
   // Initialize State
   perception_msgs::object_access::initializeState(ego_data, 1); //model_id for EgoData = 1
+  ego_data.state.header.frame_id = ego_data.header.frame_id;
 
   // Set Header -> reverse engineer from the setter function
   ego_data.state.header.stamp.sec = unix_secs;
@@ -52,77 +54,87 @@ void cam2egodata(const etsi_its_cam_msgs::msg::CAM &cam, perception_msgs::msg::E
   ego_data.state.classifications[0].type = classification;
   ego_data.state.classifications[0].probability = 1.0;
 
-  // Set Reference Point (TODO: no info in cam)
-  // Set Position
-  double latitude = etsi_its_cam_msgs::access::getLatitude(cam);
-  double longitude = etsi_its_cam_msgs::access::getLongitude(cam);
-  double altitude = etsi_its_cam_msgs::access::getAltitude(cam);
-  RCLCPP_DEBUG_STREAM(rclcpp::get_logger("ad2etsi_converter_node"), "C->E: DG lat: " << latitude);
-  RCLCPP_DEBUG_STREAM(rclcpp::get_logger("ad2etsi_converter_node"), "C->E: DG long: " << longitude);
-  RCLCPP_DEBUG_STREAM(rclcpp::get_logger("ad2etsi_converter_node"), "C->E: DG alt: " << altitude);
+  // Set Length, Width
+  double length = etsi_its_cam_msgs::access::getVehicleLength(cam);
+  double width = etsi_its_cam_msgs::access::getVehicleWidth(cam);
+  ego_data.length = length;
+  ego_data.width = width;
 
+  // Set Position
   int zone = 32;
   bool is_northp = true;
   geometry_msgs::msg::PointStamped point_stamped_utm = etsi_its_cam_msgs::access::getUTMPosition(cam, zone, is_northp);
+  ego_data.header.frame_id = point_stamped_utm.header.frame_id; // Should be utm_32N
   RCLCPP_DEBUG_STREAM(rclcpp::get_logger("ad2etsi_converter_node"), "C->E: UTM E: " << point_stamped_utm.point.x);
   RCLCPP_DEBUG_STREAM(rclcpp::get_logger("ad2etsi_converter_node"), "C->E: UTM N: " << point_stamped_utm.point.y);
   RCLCPP_DEBUG_STREAM(rclcpp::get_logger("ad2etsi_converter_node"), "C->E: UTM Z: " << point_stamped_utm.point.z);
-  // TODO: Correct offset for types 3 to 11
+  const double heading_val = (90 - etsi_its_cam_msgs::access::getHeading(cam)) * M_PI / 180.0;
 
-  ego_data.header.frame_id = point_stamped_utm.header.frame_id; // Should be utm_32N
-  ego_data.state.header.frame_id = ego_data.header.frame_id;
-  perception_msgs::object_access::setPosition(ego_data, point_stamped_utm.point);
-
-  // Set Trajectory Past
-  if (cam.cam.cam_parameters.low_frequency_container_is_present &&
-      cam.cam.cam_parameters.low_frequency_container.choice == etsi_its_cam_msgs::LowFrequencyContainer::CHOICE_BASIC_VEHICLE_CONTAINER_LOW_FREQUENCY &&
-      cam.cam.cam_parameters.low_frequency_container.basic_vehicle_container_low_frequency.path_history.array.size() > 0)
+  if(3 <= classification && classification <= 11)
   {
-    const auto& path_history = cam.cam.cam_parameters.low_frequency_container.basic_vehicle_container_low_frequency.path_history;
-    RCLCPP_DEBUG(rclcpp::get_logger("ad2etsi_converter_node"), "C->E: Past trajectory data for input CAM found"); 
-    std::vector<etsi_its_cam_msgs::msg::ReferencePosition> path_positions;
-    path_positions.reserve(path_history.array.size());
-    ReferencePosition ref_pos_temp;
-    ref_pos_temp.latitude.value = path_history.array[0].path_position.delta_latitude.value + latitude;
-    ref_pos_temp.longitude.value = path_history.array[0].path_position.delta_longitude.value + longitude;
-    ref_pos_temp.altitude.altitude_value.value = path_history.array[0].path_position.delta_altitude.value + altitude;
-    path_positions.push_back(ref_pos_temp);
-
-
-    for (size_t i = 0; i < path_history.array.size(); i++) {
-      ref_pos_temp.latitude.value = path_history.array[i].path_position.delta_latitude.value + path_positions[i-1].latitude.value;
-      ref_pos_temp.longitude.value = path_history.array[i].path_position.delta_longitude.value + path_positions[i-1].longitude.value;
-      ref_pos_temp.altitude.altitude_value.value = path_history.array[i].path_position.delta_altitude.value + path_positions[i-1].altitude.altitude_value.value;
-      path_positions.push_back(ref_pos_temp);
-    }
-
-    std::vector<perception_msgs::msg::ObjectState> trajectory_past;
-
-    for(size_t i = 0; i < path_positions.size(); i++) {
-
-      geometry_msgs::msg::PointStamped point_stamped_utm_path_temp  = etsi_its_msgs::cdd_access::getUTMPosition(path_positions[i], zone, is_northp);
-      geometry_msgs::msg::PointStamped point_stamped_path_temp;
-
-      perception_msgs::msg::ObjectState state;
-      state.header.frame_id = ego_data.header.frame_id;
-      state.header.stamp = rclcpp::Time(i==0 ? ego_data.header.stamp : trajectory_past.back().header.stamp) - rclcpp::Duration::from_nanoseconds(path_history.array[i].path_delta_time.value * 10000000ul); // from 10ms to ns
-      perception_msgs::object_access::initializeState(state, 1); //model_id for EgoData
-      perception_msgs::object_access::setPosition(state, point_stamped_path_temp.point);
-      trajectory_past.push_back(state);
-    }
-    
-    ego_data.trajectory_past = std::move(trajectory_past);
-  
-  }
-  else {
-    RCLCPP_DEBUG(rclcpp::get_logger("ad2etsi_converter_node"), "C->E: No past trajectory data for input CAM"); 
+    // If the station type of the originating ITS-S is set to one out of the values 3 to 11
+    // the reference point shall be the ground position of the centre of the front side of
+    // the bounding box of the vehicle.
+    // https://www.etsi.org/deliver/etsi_en/302600_302699/30263702/01.03.01_30/en_30263702v010301v.pdf
+    tf2::Quaternion q;
+    q.setRPY(0, 0, heading_val);
+    tf2::Matrix3x3 m{q};
+    tf2::Vector3 offset{-ego_data.length/2.0, 0.0, ego_data.height/2.0};
+    offset = m * offset;
+    point_stamped_utm.point.x += offset.x();
+    point_stamped_utm.point.y += offset.y();
+    point_stamped_utm.point.z += offset.z();
   }
 
+  perception_msgs::object_access::setPosition(ego_data, point_stamped_utm.point);
   // Set Heading
-  const double heading_val = etsi_its_cam_msgs::access::getHeading(cam);
+  perception_msgs::object_access::setYaw(ego_data.state, heading_val);
+
+  // // Set Trajectory Past TODO: Check if this implementation is correct and comment it out / correct it
+  // if (cam.cam.cam_parameters.low_frequency_container_is_present &&
+  //     cam.cam.cam_parameters.low_frequency_container.choice == etsi_its_cam_msgs::LowFrequencyContainer::CHOICE_BASIC_VEHICLE_CONTAINER_LOW_FREQUENCY &&
+  //     cam.cam.cam_parameters.low_frequency_container.basic_vehicle_container_low_frequency.path_history.array.size() > 0)
+  // {
+  //   const auto& path_history = cam.cam.cam_parameters.low_frequency_container.basic_vehicle_container_low_frequency.path_history;
+  //   RCLCPP_DEBUG(rclcpp::get_logger("ad2etsi_converter_node"), "C->E: Past trajectory data for input CAM found"); 
+  //   std::vector<etsi_its_cam_msgs::msg::ReferencePosition> path_positions;
+  //   path_positions.reserve(path_history.array.size());
+  //   ReferencePosition ref_pos_temp;
+  //   ref_pos_temp.latitude.value = path_history.array[0].path_position.delta_latitude.value + latitude;
+  //   ref_pos_temp.longitude.value = path_history.array[0].path_position.delta_longitude.value + longitude;
+  //   ref_pos_temp.altitude.altitude_value.value = path_history.array[0].path_position.delta_altitude.value + altitude;
+  //   path_positions.push_back(ref_pos_temp);
+
+
+  //   for (size_t i = 0; i < path_history.array.size(); i++) {
+  //     ref_pos_temp.latitude.value = path_history.array[i].path_position.delta_latitude.value + path_positions[i-1].latitude.value;
+  //     ref_pos_temp.longitude.value = path_history.array[i].path_position.delta_longitude.value + path_positions[i-1].longitude.value;
+  //     ref_pos_temp.altitude.altitude_value.value = path_history.array[i].path_position.delta_altitude.value + path_positions[i-1].altitude.altitude_value.value;
+  //     path_positions.push_back(ref_pos_temp);
+  //   }
+
+  //   std::vector<perception_msgs::msg::ObjectState> trajectory_past;
+
+  //   for(size_t i = 0; i < path_positions.size(); i++) {
+
+  //     geometry_msgs::msg::PointStamped point_stamped_utm_path_temp  = etsi_its_msgs::cdd_access::getUTMPosition(path_positions[i], zone, is_northp);
+  //     geometry_msgs::msg::PointStamped point_stamped_path_temp;
+
+  //     perception_msgs::msg::ObjectState state;
+  //     state.header.frame_id = ego_data.header.frame_id;
+  //     state.header.stamp = rclcpp::Time(i==0 ? ego_data.header.stamp : trajectory_past.back().header.stamp) - rclcpp::Duration::from_nanoseconds(path_history.array[i].path_delta_time.value * 10000000ul); // from 10ms to ns
+  //     perception_msgs::object_access::initializeState(state, 1); //model_id for EgoData
+  //     perception_msgs::object_access::setPosition(state, point_stamped_path_temp.point);
+  //     trajectory_past.push_back(state);
+  //   }
+    
+  //   ego_data.trajectory_past = std::move(trajectory_past);
   
-  perception_msgs::object_access::setYawInDeg(ego_data.state, 90 - heading_val);
-  
+  // }
+  // else {
+  //   RCLCPP_DEBUG(rclcpp::get_logger("ad2etsi_converter_node"), "C->E: No past trajectory data for input CAM"); 
+  // }
+
 
   // Set Velocity
   double velocity_val = etsi_its_cam_msgs::access::getSpeed(cam);
@@ -144,15 +156,9 @@ void cam2egodata(const etsi_its_cam_msgs::msg::CAM &cam, perception_msgs::msg::E
     RCLCPP_ERROR_STREAM(rclcpp::get_logger("ad2etsi_converter_node"), "C->E: Lateral Acceleration cannot be set: " << e.what());
   }
 
-  // Set Yaw Rate TODO: Fix units
-  int16_t yaw_rate = cam.cam.cam_parameters.high_frequency_container.basic_vehicle_container_high_frequency.yaw_rate.yaw_rate_value.value;
-  perception_msgs::object_access::setYawRate(ego_data, yaw_rate);
-
-   // Set Length, Width (TODO: no length, width, height value for EgoData)
-  double length = etsi_its_cam_msgs::access::getVehicleLength(cam);
-  double width = etsi_its_cam_msgs::access::getVehicleWidth(cam);
-  ego_data.length = length;
-  ego_data.width = width;
+  // Set Yaw Rate
+  const int16_t yaw_rate = cam.cam.cam_parameters.high_frequency_container.basic_vehicle_container_high_frequency.yaw_rate.yaw_rate_value.value;
+  perception_msgs::object_access::setYawRate(ego_data, yaw_rate * 0.01);
 
   // Set the other variables -> see basic, high and low frequency containers in the CAM message
 
@@ -279,7 +285,13 @@ void egodata2cam(const perception_msgs::msg::EgoData &ego_data_raw, etsi_its_cam
 
     // Set Curvature Calculation Mode TODO
 
-    // Set Yaw Rate TODO
+    // Set Yaw Rate
+    double yaw_rate = perception_msgs::object_access::getYawRate(state);
+    int yaw_rate_i = std::ceil(yaw_rate * 100); // Ceil as the ETSI standard requires the value to be rounded up
+    // Clip to min and max. Do this in the int domain as we don't want overflow before clipping.
+    yaw_rate = std::max<int>(yaw_rate_i, cam.cam.cam_parameters.high_frequency_container.basic_vehicle_container_high_frequency.yaw_rate.yaw_rate_value.MIN);
+    yaw_rate = std::min<int>(yaw_rate_i, cam.cam.cam_parameters.high_frequency_container.basic_vehicle_container_high_frequency.yaw_rate.yaw_rate_value.MAX);
+    cam.cam.cam_parameters.high_frequency_container.basic_vehicle_container_high_frequency.yaw_rate.yaw_rate_value.value = static_cast<int16_t>(yaw_rate);
 
     // Set Acceleration Control (optional) TODO
 
@@ -317,43 +329,43 @@ void egodata2cam(const perception_msgs::msg::EgoData &ego_data_raw, etsi_its_cam
     // Dont throw this error as it is not fatal
   }
 
-  // Set PathHistory
-  if (ego_data.trajectory_past.size() > 0) {
+  // // Set PathHistory TODO: Check if this implementation works and comment it out / correct it
+  // if (ego_data.trajectory_past.size() > 0) {
 
-    std::vector<ReferencePosition> past_reference_points;
-    //PathHistory path_history;
-    size_t max_iteration = std::min(ego_data.trajectory_past.size(), static_cast<size_t>(cam.cam.cam_parameters.low_frequency_container.basic_vehicle_container_low_frequency.path_history.MAX_SIZE)); //limit hardcoded as 40 as in the ETSI standard
-    for (size_t i = 0; i < max_iteration; i++) {
-      geometry_msgs::msg::PointStamped point_stamped;
-      point_stamped.point = perception_msgs::object_access::getPosition(ego_data.trajectory_past[i]);
-      point_stamped.header = ego_data.trajectory_past[i].header;
+  //   std::vector<ReferencePosition> past_reference_points;
+  //   //PathHistory path_history;
+  //   size_t max_iteration = std::min(ego_data.trajectory_past.size(), static_cast<size_t>(cam.cam.cam_parameters.low_frequency_container.basic_vehicle_container_low_frequency.path_history.MAX_SIZE)); //limit hardcoded as 40 as in the ETSI standard
+  //   for (size_t i = 0; i < max_iteration; i++) {
+  //     geometry_msgs::msg::PointStamped point_stamped;
+  //     point_stamped.point = perception_msgs::object_access::getPosition(ego_data.trajectory_past[i]);
+  //     point_stamped.header = ego_data.trajectory_past[i].header;
 
-      past_reference_points.push_back(ReferencePosition{});
-      etsi_its_msgs::cdd_access::setFromUTMPosition(past_reference_points.back(), point_stamped, zone, is_northp);
-    }
+  //     past_reference_points.push_back(ReferencePosition{});
+  //     etsi_its_msgs::cdd_access::setFromUTMPosition(past_reference_points.back(), point_stamped, zone, is_northp);
+  //   }
 
-    std::vector<PathPoint> path_points_array;
-    path_points_array.reserve(past_reference_points.size());
-    path_points_array[0].path_position.delta_latitude.value = etsi_its_cam_msgs::access::getLatitude(cam) - past_reference_points[0].latitude.value;
-    path_points_array[0].path_position.delta_longitude.value = etsi_its_cam_msgs::access::getLongitude(cam) - past_reference_points[0].longitude.value;
-    path_points_array[0].path_position.delta_altitude.value = etsi_its_cam_msgs::access::getAltitude(cam) - past_reference_points[0].altitude.altitude_value.value;
-    path_points_array[0].path_delta_time_is_present = true;
-    path_points_array[0].path_delta_time.value = (rclcpp::Time(ego_data.header.stamp.sec) - rclcpp::Time(ego_data.trajectory_past[0].header.stamp)).nanoseconds()/10000000ul ; //in multiples of 10ms
+  //   std::vector<PathPoint> path_points_array;
+  //   path_points_array.reserve(past_reference_points.size());
+  //   path_points_array[0].path_position.delta_latitude.value = etsi_its_cam_msgs::access::getLatitude(cam) - past_reference_points[0].latitude.value;
+  //   path_points_array[0].path_position.delta_longitude.value = etsi_its_cam_msgs::access::getLongitude(cam) - past_reference_points[0].longitude.value;
+  //   path_points_array[0].path_position.delta_altitude.value = etsi_its_cam_msgs::access::getAltitude(cam) - past_reference_points[0].altitude.altitude_value.value;
+  //   path_points_array[0].path_delta_time_is_present = true;
+  //   path_points_array[0].path_delta_time.value = (rclcpp::Time(ego_data.header.stamp.sec) - rclcpp::Time(ego_data.trajectory_past[0].header.stamp)).nanoseconds()/10000000ul ; //in multiples of 10ms
 
-    for (size_t i = 1; i < past_reference_points.size(); i++) {
-      path_points_array[i].path_position.delta_latitude.value = past_reference_points[i-1].latitude.value - past_reference_points[i].latitude.value;
-      path_points_array[i].path_position.delta_longitude.value = past_reference_points[i-1].longitude.value - past_reference_points[i].longitude.value;
-      path_points_array[i].path_position.delta_altitude.value = past_reference_points[i-1].altitude.altitude_value.value - past_reference_points[i].altitude.altitude_value.value;
-      path_points_array[i].path_delta_time_is_present = true;
-      path_points_array[i].path_delta_time.value = (rclcpp::Time(ego_data.trajectory_past[i-1].header.stamp) - rclcpp::Time(ego_data.trajectory_past[i].header.stamp)).nanoseconds()/10000000ul ; //in multiples of 10ms
-    }
+  //   for (size_t i = 1; i < past_reference_points.size(); i++) {
+  //     path_points_array[i].path_position.delta_latitude.value = past_reference_points[i-1].latitude.value - past_reference_points[i].latitude.value;
+  //     path_points_array[i].path_position.delta_longitude.value = past_reference_points[i-1].longitude.value - past_reference_points[i].longitude.value;
+  //     path_points_array[i].path_position.delta_altitude.value = past_reference_points[i-1].altitude.altitude_value.value - past_reference_points[i].altitude.altitude_value.value;
+  //     path_points_array[i].path_delta_time_is_present = true;
+  //     path_points_array[i].path_delta_time.value = (rclcpp::Time(ego_data.trajectory_past[i-1].header.stamp) - rclcpp::Time(ego_data.trajectory_past[i].header.stamp)).nanoseconds()/10000000ul ; //in multiples of 10ms
+  //   }
 
-    cam.cam.cam_parameters.low_frequency_container.basic_vehicle_container_low_frequency.path_history.array = std::move(path_points_array);
+  //   cam.cam.cam_parameters.low_frequency_container.basic_vehicle_container_low_frequency.path_history.array = std::move(path_points_array);
 
-  }
-  else {
-    RCLCPP_DEBUG(rclcpp::get_logger("ad2etsi_converter_node"), "E->C: No past trajectory data for input EgoData");
-  }
+  // }
+  // else {
+  //   RCLCPP_DEBUG(rclcpp::get_logger("ad2etsi_converter_node"), "E->C: No past trajectory data for input EgoData");
+  // }
 
 
   // Special Container -> first of all: vehicle role? TODO
