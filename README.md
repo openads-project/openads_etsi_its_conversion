@@ -70,10 +70,6 @@ ros2 launch ad2etsi_converter_node ad2etsi_component_launch.py <arguments>
 | `egodata_in` | `string` | `"~/egodata_in"` | Input topic for EgoData messages |
 | `egodata_out` | `string` | `"~/egodata_out"` | Output topic for EgoData messages |
 
-    use_sim_time: true
-    zone: 32
-    is_northp: true
-    ego_target_frame: map
 | Parameter | Type | Default | Description |
 | --- | --- | --- | --- |
 | `startup_state` | `int` | `3` (active) | State according to [lifecycle documentation](#lifecycle) in which the node is started. If this is also specified in the launch command, the value in the `params.yml` will be ignored. |
