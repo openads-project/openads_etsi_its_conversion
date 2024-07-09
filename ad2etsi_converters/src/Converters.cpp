@@ -9,24 +9,31 @@
  */
 namespace ad2etsi {
 
-void cam2egodata(const etsi_its_cam_msgs::msg::CAM &cam, perception_msgs::msg::EgoData &ego_data,  uint64_t now_in_seconds, int zone, bool is_northp) {
-
+void cam2egodata(const etsi_its_cam_msgs::msg::CAM &cam, perception_msgs::msg::EgoData &ego_data,
+                 uint64_t now_in_seconds, int zone, bool is_northp) {
   // Set Header
   GenerationDeltaTime generation_delta_time = etsi_its_cam_msgs::access::getGenerationDeltaTime(cam);
   TimestampIts t_its_estimate;
   try {
-    etsi_its_msgs::cdd_access::setTimestampITS(t_its_estimate, now_in_seconds * 1000000000ul, etsi_its_msgs::getLeapSecondInsertionsSince2004(now_in_seconds)); //TODO: estimated t_its hardcoded as 0.01
-  } catch(const std::invalid_argument &e){
-    RCLCPP_WARN_STREAM(rclcpp::get_logger("ad2etsi_converter_node"), "C->E: Timestamp was invalid. Maybe clock has just been reset to 0?\n" << e.what());
+    etsi_its_msgs::cdd_access::setTimestampITS(
+        t_its_estimate, now_in_seconds * 1000000000ul,
+        etsi_its_msgs::getLeapSecondInsertionsSince2004(now_in_seconds));  //TODO: estimated t_its hardcoded as 0.01
+  } catch (const std::invalid_argument &e) {
+    RCLCPP_WARN_STREAM(rclcpp::get_logger("ad2etsi_converter_node"),
+                       "C->E: Timestamp was invalid. Maybe clock has just been reset to 0?\n"
+                           << e.what());
     throw(e);
   }
-  const uint64_t unix_nanosecs_total = etsi_its_cam_msgs::access::getUnixNanosecondsFromGenerationDeltaTime(generation_delta_time, t_its_estimate, etsi_its_msgs::getLeapSecondInsertionsSince2004(now_in_seconds));
+  const uint64_t unix_nanosecs_total = etsi_its_cam_msgs::access::getUnixNanosecondsFromGenerationDeltaTime(
+      generation_delta_time, t_its_estimate, etsi_its_msgs::getLeapSecondInsertionsSince2004(now_in_seconds));
   const uint64_t unix_secs = unix_nanosecs_total / 1000000000ul;
   const uint64_t unix_nsecs = unix_nanosecs_total % 1000000000ul;
   ego_data.header.stamp.sec = unix_secs;
   ego_data.header.stamp.nanosec = unix_nsecs;
 
-  RCLCPP_DEBUG_STREAM(rclcpp::get_logger("ad2etsi_converter_node"), "C->E: Unix Nanosecs: " << ego_data.header.stamp.sec << "." << std::setfill('0') << std::setw(9) << ego_data.header.stamp.nanosec);
+  RCLCPP_DEBUG_STREAM(rclcpp::get_logger("ad2etsi_converter_node"),
+                      "C->E: Unix Nanosecs: " << ego_data.header.stamp.sec << "." << std::setfill('0') << std::setw(9)
+                                              << ego_data.header.stamp.nanosec);
 
   // Set Vehicle ID
   const uint32_t vehicle_id = etsi_its_cam_msgs::access::getStationID(cam);
@@ -35,7 +42,7 @@ void cam2egodata(const etsi_its_cam_msgs::msg::CAM &cam, perception_msgs::msg::E
   // Set State
 
   // Initialize State
-  perception_msgs::object_access::initializeState(ego_data, 1); //model_id for EgoData = 1
+  perception_msgs::object_access::initializeState(ego_data, 1);  //model_id for EgoData = 1
   ego_data.state.header.frame_id = ego_data.header.frame_id;
 
   // Set Header -> reverse engineer from the setter function
@@ -45,14 +52,16 @@ void cam2egodata(const etsi_its_cam_msgs::msg::CAM &cam, perception_msgs::msg::E
   // Set Sensor ID (TODO: no info in cam)
   ego_data.state.sensor_id.push_back(vehicle_id);
 
-  // Set Classification 
+  // Set Classification
   // -> classification is taken as the highest probability classification (100% probability)
   // -> classification enum is considered to be the same as the CAM station type enum
   uint8_t classification = etsi_its_cam_msgs::access::getStationType(cam);
   try {
     classification = cam2egodataType.at(classification);
-  } catch(const std::out_of_range &e) {
-    RCLCPP_WARN_STREAM(rclcpp::get_logger("ad2etsi_converter_node"), "Received CAM message with type " << classification << " that cannot be converted. Using UNKNOWN.");
+  } catch (const std::out_of_range &e) {
+    RCLCPP_WARN_STREAM(
+        rclcpp::get_logger("ad2etsi_converter_node"),
+        "Received CAM message with type " << classification << " that cannot be converted. Using UNKNOWN.");
     classification = oc::UNKNOWN;
   }
   ego_data.state.classifications.emplace_back();
@@ -67,14 +76,13 @@ void cam2egodata(const etsi_its_cam_msgs::msg::CAM &cam, perception_msgs::msg::E
 
   // Set Position
   geometry_msgs::msg::PointStamped point_stamped_utm = etsi_its_cam_msgs::access::getUTMPosition(cam, zone, is_northp);
-  ego_data.header.frame_id = point_stamped_utm.header.frame_id; // Should be utm_32N
+  ego_data.header.frame_id = point_stamped_utm.header.frame_id;  // Should be utm_32N
   RCLCPP_DEBUG_STREAM(rclcpp::get_logger("ad2etsi_converter_node"), "C->E: UTM E: " << point_stamped_utm.point.x);
   RCLCPP_DEBUG_STREAM(rclcpp::get_logger("ad2etsi_converter_node"), "C->E: UTM N: " << point_stamped_utm.point.y);
   RCLCPP_DEBUG_STREAM(rclcpp::get_logger("ad2etsi_converter_node"), "C->E: UTM Z: " << point_stamped_utm.point.z);
   const double heading_val = (90 - etsi_its_cam_msgs::access::getHeading(cam)) * M_PI / 180.0;
 
-  if(3 <= classification && classification <= 11)
-  {
+  if (3 <= classification && classification <= 11) {
     // If the station type of the originating ITS-S is set to one out of the values 3 to 11
     // the reference point shall be the ground position of the centre of the front side of
     // the bounding box of the vehicle.
@@ -82,7 +90,7 @@ void cam2egodata(const etsi_its_cam_msgs::msg::CAM &cam, perception_msgs::msg::E
     tf2::Quaternion q;
     q.setRPY(0, 0, heading_val);
     tf2::Matrix3x3 m{q};
-    tf2::Vector3 offset{-ego_data.length/2.0, 0.0, ego_data.height/2.0};
+    tf2::Vector3 offset{-ego_data.length / 2.0, 0.0, ego_data.height / 2.0};
     offset = m * offset;
     point_stamped_utm.point.x += offset.x();
     point_stamped_utm.point.y += offset.y();
@@ -99,7 +107,7 @@ void cam2egodata(const etsi_its_cam_msgs::msg::CAM &cam, perception_msgs::msg::E
   //     cam.cam.cam_parameters.low_frequency_container.basic_vehicle_container_low_frequency.path_history.array.size() > 0)
   // {
   //   const auto& path_history = cam.cam.cam_parameters.low_frequency_container.basic_vehicle_container_low_frequency.path_history;
-  //   RCLCPP_DEBUG(rclcpp::get_logger("ad2etsi_converter_node"), "C->E: Past trajectory data for input CAM found"); 
+  //   RCLCPP_DEBUG(rclcpp::get_logger("ad2etsi_converter_node"), "C->E: Past trajectory data for input CAM found");
   //   std::vector<etsi_its_cam_msgs::msg::ReferencePosition> path_positions;
   //   path_positions.reserve(path_history.array.size());
   //   ReferencePosition ref_pos_temp;
@@ -107,7 +115,6 @@ void cam2egodata(const etsi_its_cam_msgs::msg::CAM &cam, perception_msgs::msg::E
   //   ref_pos_temp.longitude.value = path_history.array[0].path_position.delta_longitude.value + longitude;
   //   ref_pos_temp.altitude.altitude_value.value = path_history.array[0].path_position.delta_altitude.value + altitude;
   //   path_positions.push_back(ref_pos_temp);
-
 
   //   for (size_t i = 0; i < path_history.array.size(); i++) {
   //     ref_pos_temp.latitude.value = path_history.array[i].path_position.delta_latitude.value + path_positions[i-1].latitude.value;
@@ -130,19 +137,17 @@ void cam2egodata(const etsi_its_cam_msgs::msg::CAM &cam, perception_msgs::msg::E
   //     perception_msgs::object_access::setPosition(state, point_stamped_path_temp.point);
   //     trajectory_past.push_back(state);
   //   }
-    
+
   //   ego_data.trajectory_past = std::move(trajectory_past);
-  
+
   // }
   // else {
-  //   RCLCPP_DEBUG(rclcpp::get_logger("ad2etsi_converter_node"), "C->E: No past trajectory data for input CAM"); 
+  //   RCLCPP_DEBUG(rclcpp::get_logger("ad2etsi_converter_node"), "C->E: No past trajectory data for input CAM");
   // }
-
 
   // Set Velocity
   double velocity_val = etsi_its_cam_msgs::access::getSpeed(cam);
   perception_msgs::object_access::setVelLon(ego_data, velocity_val);
-
 
   // Set Acceleration
   double lon_accel = etsi_its_cam_msgs::access::getLongitudinalAcceleration(cam);
@@ -152,54 +157,64 @@ void cam2egodata(const etsi_its_cam_msgs::msg::CAM &cam, perception_msgs::msg::E
     double lat_accel = etsi_its_cam_msgs::access::getLateralAcceleration(cam);
     RCLCPP_DEBUG_STREAM(rclcpp::get_logger("ad2etsi_converter_node"), "C->E: Lateral Acc: " << lat_accel);
     perception_msgs::object_access::setAccLat(ego_data, lat_accel);
-    RCLCPP_DEBUG_STREAM(rclcpp::get_logger("ad2etsi_converter_node"), "C->E: Lateral Acc egodata: " << perception_msgs::object_access::getAccLat(ego_data));
+    RCLCPP_DEBUG_STREAM(rclcpp::get_logger("ad2etsi_converter_node"),
+                        "C->E: Lateral Acc egodata: " << perception_msgs::object_access::getAccLat(ego_data));
     RCLCPP_DEBUG(rclcpp::get_logger("ad2etsi_converter_node"), "C->E: Lat Acc done");
-  }
-  catch (std::invalid_argument& e) {
-    RCLCPP_ERROR_STREAM(rclcpp::get_logger("ad2etsi_converter_node"), "C->E: Lateral Acceleration cannot be set: " << e.what());
+  } catch (std::invalid_argument &e) {
+    RCLCPP_ERROR_STREAM(rclcpp::get_logger("ad2etsi_converter_node"),
+                        "C->E: Lateral Acceleration cannot be set: " << e.what());
   }
 
   // Set Yaw Rate
-  const int16_t yaw_rate = cam.cam.cam_parameters.high_frequency_container.basic_vehicle_container_high_frequency.yaw_rate.yaw_rate_value.value;
+  const int16_t yaw_rate = cam.cam.cam_parameters.high_frequency_container.basic_vehicle_container_high_frequency
+                               .yaw_rate.yaw_rate_value.value;
   perception_msgs::object_access::setYawRate(ego_data, yaw_rate * 0.01);
 
   // Set the other variables -> see basic, high and low frequency containers in the CAM message
 }
 
-void cam2egodata(const etsi_its_cam_msgs::msg::CAM &cam, perception_msgs::msg::EgoData &ego_data, uint64_t now_in_seconds, tf2_ros::Buffer &tf_buffer_, const std::string &target_frame, int zone, bool is_northp) {
+void cam2egodata(const etsi_its_cam_msgs::msg::CAM &cam, perception_msgs::msg::EgoData &ego_data,
+                 uint64_t now_in_seconds, tf2_ros::Buffer &tf_buffer_, const std::string &target_frame, int zone,
+                 bool is_northp) {
   cam2egodata(cam, ego_data, now_in_seconds, zone, is_northp);
   perception_msgs::msg::EgoData tf_ego_data;
   geometry_msgs::msg::TransformStamped tf;
 
   try {
-    tf = tf_buffer_.lookupTransform(target_frame, ego_data.header.frame_id, ego_data.header.stamp, rclcpp::Duration::from_seconds(0.01));
+    tf = tf_buffer_.lookupTransform(target_frame, ego_data.header.frame_id, ego_data.header.stamp,
+                                    rclcpp::Duration::from_seconds(0.01));
     tf2::doTransform(ego_data, tf_ego_data, tf);
   } catch (const tf2::TransformException &ex) {
-    RCLCPP_ERROR_STREAM(rclcpp::get_logger("ad2etsi_converter_node"), "C->E: Could not transform " << ego_data.header.frame_id << " to " << target_frame << ": " << ex.what());
+    RCLCPP_ERROR_STREAM(rclcpp::get_logger("ad2etsi_converter_node"), "C->E: Could not transform "
+                                                                          << ego_data.header.frame_id << " to "
+                                                                          << target_frame << ": " << ex.what());
     throw(ex);
   }
 
   ego_data = std::move(tf_ego_data);
 }
 
-void egodata2cam(const perception_msgs::msg::EgoData &ego_data_raw, etsi_its_cam_msgs::msg::CAM &cam, tf2_ros::Buffer &tf_buffer_, int zone, bool is_northp) {
-
+void egodata2cam(const perception_msgs::msg::EgoData &ego_data_raw, etsi_its_cam_msgs::msg::CAM &cam,
+                 tf2_ros::Buffer &tf_buffer_, int zone, bool is_northp) {
   geometry_msgs::msg::TransformStamped tf;
   // Pointer that either points to the provided ego_data_raw, if that is already in the correct frame, or to the transformed one.
-  const perception_msgs::msg::EgoData* ego_data = &ego_data_raw;
+  const perception_msgs::msg::EgoData *ego_data = &ego_data_raw;
   // The transformed version will optionally be managed by this unique pointer.
   std::unique_ptr<perception_msgs::msg::EgoData> ego_data_uptr;
 
   const std::string utm_frame = "utm_" + std::to_string(zone) + (is_northp ? "N" : "S");
 
-  if(utm_frame != ego_data_raw.header.frame_id) {
-    try { // Map to UTM for the entire ego data
-      tf = tf_buffer_.lookupTransform(utm_frame, ego_data_raw.header.frame_id, ego_data_raw.header.stamp, rclcpp::Duration::from_seconds(0.01));
+  if (utm_frame != ego_data_raw.header.frame_id) {
+    try {  // Map to UTM for the entire ego data
+      tf = tf_buffer_.lookupTransform(utm_frame, ego_data_raw.header.frame_id, ego_data_raw.header.stamp,
+                                      rclcpp::Duration::from_seconds(0.01));
       ego_data_uptr = std::make_unique<perception_msgs::msg::EgoData>();
       tf2::doTransform(ego_data_raw, *ego_data_uptr, tf);
       ego_data = ego_data_uptr.get();
     } catch (const tf2::TransformException &ex) {
-      RCLCPP_ERROR_STREAM(rclcpp::get_logger("ad2etsi_converter_node"), "E->C: Could not transform " << ego_data_raw.header.frame_id << " to " << utm_frame << ": " << ex.what());
+      RCLCPP_ERROR_STREAM(rclcpp::get_logger("ad2etsi_converter_node"), "E->C: Could not transform "
+                                                                            << ego_data_raw.header.frame_id << " to "
+                                                                            << utm_frame << ": " << ex.what());
       throw(ex);
     }
   }
@@ -212,18 +227,25 @@ void egodata2cam(const perception_msgs::msg::EgoData &ego_data_raw, etsi_its_cam
 
   // Set GenerationDeltaTime
   const uint64_t unix_nanosecs = rclcpp::Time(ego_data->header.stamp).nanoseconds();
-  RCLCPP_DEBUG_STREAM(rclcpp::get_logger("ad2etsi_converter_node"), "E->C: Unix Secs: " << (unix_nanosecs/1000000000ul) << "." << std::setfill('0') << std::setw(9) << (unix_nanosecs%1000000000ul));
+  RCLCPP_DEBUG_STREAM(rclcpp::get_logger("ad2etsi_converter_node"),
+                      "E->C: Unix Secs: " << (unix_nanosecs / 1000000000ul) << "." << std::setfill('0') << std::setw(9)
+                                          << (unix_nanosecs % 1000000000ul));
 
-  etsi_its_cam_msgs::access::setGenerationDeltaTime(cam, unix_nanosecs, etsi_its_msgs::getLeapSecondInsertionsSince2004(static_cast<uint64_t>(ego_data->header.stamp.sec)));
-  RCLCPP_DEBUG_STREAM(rclcpp::get_logger("ad2etsi_converter_node"), "E->C: Generation Delta Time: " << cam.cam.generation_delta_time.value);
+  etsi_its_cam_msgs::access::setGenerationDeltaTime(
+      cam, unix_nanosecs,
+      etsi_its_msgs::getLeapSecondInsertionsSince2004(static_cast<uint64_t>(ego_data->header.stamp.sec)));
+  RCLCPP_DEBUG_STREAM(rclcpp::get_logger("ad2etsi_converter_node"),
+                      "E->C: Generation Delta Time: " << cam.cam.generation_delta_time.value);
 
   // Basic Container
   // Set StationType
   uint8_t station_type = perception_msgs::object_access::getClassWithHighestProbability(state).type;
-  try{
+  try {
     station_type = egodata2camType.at(station_type);
-  } catch(const std::out_of_range &e) {
-    RCLCPP_WARN_STREAM(rclcpp::get_logger("ad2etsi_converter_node"), "Received EgoData message with type " << station_type << " that cannot be converted. Using UNKNOWN.");
+  } catch (const std::out_of_range &e) {
+    RCLCPP_WARN_STREAM(
+        rclcpp::get_logger("ad2etsi_converter_node"),
+        "Received EgoData message with type " << station_type << " that cannot be converted. Using UNKNOWN.");
     station_type = st::UNKNOWN;
   }
   etsi_its_cam_msgs::access::setStationType(cam, station_type);
@@ -234,12 +256,14 @@ void egodata2cam(const perception_msgs::msg::EgoData &ego_data_raw, etsi_its_cam
   point_stamped.point = pose.position;
   point_stamped.header = ego_data->header;
 
-  RCLCPP_DEBUG_STREAM(rclcpp::get_logger("ad2etsi_converter_node"), "E->C: X: " << perception_msgs::object_access::getX(state));
-  RCLCPP_DEBUG_STREAM(rclcpp::get_logger("ad2etsi_converter_node"), "E->C: Y: " << perception_msgs::object_access::getY(state));
-  RCLCPP_DEBUG_STREAM(rclcpp::get_logger("ad2etsi_converter_node"), "E->C: Z: " << perception_msgs::object_access::getZ(state));
+  RCLCPP_DEBUG_STREAM(rclcpp::get_logger("ad2etsi_converter_node"),
+                      "E->C: X: " << perception_msgs::object_access::getX(state));
+  RCLCPP_DEBUG_STREAM(rclcpp::get_logger("ad2etsi_converter_node"),
+                      "E->C: Y: " << perception_msgs::object_access::getY(state));
+  RCLCPP_DEBUG_STREAM(rclcpp::get_logger("ad2etsi_converter_node"),
+                      "E->C: Z: " << perception_msgs::object_access::getZ(state));
 
-  if(3 <= station_type && station_type <= 11)
-  {
+  if (3 <= station_type && station_type <= 11) {
     // If the station type of the originating ITS-S is set to one out of the values 3 to 11
     // the reference point shall be the ground position of the centre of the front side of
     // the bounding box of the vehicle.
@@ -247,7 +271,7 @@ void egodata2cam(const perception_msgs::msg::EgoData &ego_data_raw, etsi_its_cam
     tf2::Quaternion q;
     tf2::fromMsg(pose.orientation, q);
     tf2::Matrix3x3 m{q};
-    tf2::Vector3 offset{ego_data->length/2.0, 0.0, -ego_data->height/2.0};
+    tf2::Vector3 offset{ego_data->length / 2.0, 0.0, -ego_data->height / 2.0};
     offset = m * offset;
     point_stamped.point.x += offset.x();
     point_stamped.point.y += offset.y();
@@ -256,88 +280,98 @@ void egodata2cam(const perception_msgs::msg::EgoData &ego_data_raw, etsi_its_cam
 
   etsi_its_cam_msgs::access::setFromUTMPosition(cam, point_stamped, zone, is_northp);
 
-  RCLCPP_DEBUG_STREAM(rclcpp::get_logger("ad2etsi_converter_node"), "E->C: DG lat: " << etsi_its_cam_msgs::access::getLatitude(cam));
-  RCLCPP_DEBUG_STREAM(rclcpp::get_logger("ad2etsi_converter_node"), "E->C: DG long: " << etsi_its_cam_msgs::access::getLongitude(cam));
-  RCLCPP_DEBUG_STREAM(rclcpp::get_logger("ad2etsi_converter_node"), "E->C: DG alt: " << etsi_its_cam_msgs::access::getAltitude(cam));
-
+  RCLCPP_DEBUG_STREAM(rclcpp::get_logger("ad2etsi_converter_node"),
+                      "E->C: DG lat: " << etsi_its_cam_msgs::access::getLatitude(cam));
+  RCLCPP_DEBUG_STREAM(rclcpp::get_logger("ad2etsi_converter_node"),
+                      "E->C: DG long: " << etsi_its_cam_msgs::access::getLongitude(cam));
+  RCLCPP_DEBUG_STREAM(rclcpp::get_logger("ad2etsi_converter_node"),
+                      "E->C: DG alt: " << etsi_its_cam_msgs::access::getAltitude(cam));
 
   // High Frequency Container -> heading, speed, driveDirection, vehicleLength etc.
-  int choice_hfc = 0; //TODO: Hardcoded as basic vehicle
-  switch (choice_hfc)
-  {
-  case 0: //Basic Vehicle
-  {
-    // Set Heading
-    // convert and crop heading to etsi range [0,360]
-    double heading_val = 90 - perception_msgs::object_access::getYawInDeg(state);
-    heading_val = fmod(heading_val, 360.0);
-    if (heading_val < 0) heading_val += 360; // If heading_val was negative, fmod will return negative value. Correct it to positive.
-    etsi_its_cam_msgs::access::setHeading(cam, heading_val);
-    RCLCPP_DEBUG_STREAM(rclcpp::get_logger("ad2etsi_converter_node"), "E->C: Heading cam: " << etsi_its_cam_msgs::access::getHeading(cam));
+  int choice_hfc = 0;  //TODO: Hardcoded as basic vehicle
+  switch (choice_hfc) {
+    case 0:  //Basic Vehicle
+    {
+      // Set Heading
+      // convert and crop heading to etsi range [0,360]
+      double heading_val = 90 - perception_msgs::object_access::getYawInDeg(state);
+      heading_val = fmod(heading_val, 360.0);
+      if (heading_val < 0)
+        heading_val += 360;  // If heading_val was negative, fmod will return negative value. Correct it to positive.
+      etsi_its_cam_msgs::access::setHeading(cam, heading_val);
+      RCLCPP_DEBUG_STREAM(rclcpp::get_logger("ad2etsi_converter_node"),
+                          "E->C: Heading cam: " << etsi_its_cam_msgs::access::getHeading(cam));
 
-    // Set Speed
-    double speed_val = perception_msgs::object_access::getVelocityMagnitude(state);
-    etsi_its_cam_msgs::access::setSpeed(cam, speed_val);
+      // Set Speed
+      double speed_val = perception_msgs::object_access::getVelocityMagnitude(state);
+      etsi_its_cam_msgs::access::setSpeed(cam, speed_val);
 
-    // Set Drive Direction //TODO: hardcoded as forward
-    cam.cam.cam_parameters.high_frequency_container.basic_vehicle_container_high_frequency.drive_direction.value =
-      cam.cam.cam_parameters.high_frequency_container.basic_vehicle_container_high_frequency.drive_direction.FORWARD; 
+      // Set Drive Direction //TODO: hardcoded as forward
+      cam.cam.cam_parameters.high_frequency_container.basic_vehicle_container_high_frequency.drive_direction.value =
+          cam.cam.cam_parameters.high_frequency_container.basic_vehicle_container_high_frequency.drive_direction
+              .FORWARD;
 
-    // Set VehicleDimensions
-    double vehicle_length = ego_data->length;
-    double vehicle_width = ego_data->width;
-    etsi_its_cam_msgs::access::setVehicleDimensions(cam, vehicle_length, vehicle_width);
+      // Set VehicleDimensions
+      double vehicle_length = ego_data->length;
+      double vehicle_width = ego_data->width;
+      etsi_its_cam_msgs::access::setVehicleDimensions(cam, vehicle_length, vehicle_width);
 
-    // Set LongitudinalAcceleration and LateralAcceleration
-    double lon_accel = perception_msgs::object_access::getAccLon(state);
-    double lat_accel = perception_msgs::object_access::getAccLat(state);
-    etsi_its_cam_msgs::access::setLongitudinalAcceleration(cam, lon_accel);
-    etsi_its_cam_msgs::access::setLateralAcceleration(cam, lat_accel);
-    // Set Curvature TODO
+      // Set LongitudinalAcceleration and LateralAcceleration
+      double lon_accel = perception_msgs::object_access::getAccLon(state);
+      double lat_accel = perception_msgs::object_access::getAccLat(state);
+      etsi_its_cam_msgs::access::setLongitudinalAcceleration(cam, lon_accel);
+      etsi_its_cam_msgs::access::setLateralAcceleration(cam, lat_accel);
+      // Set Curvature TODO
 
-    // Set Curvature Calculation Mode TODO
+      // Set Curvature Calculation Mode TODO
 
-    // Set Yaw Rate
-    double yaw_rate = perception_msgs::object_access::getYawRate(state);
-    int yaw_rate_i = std::ceil(yaw_rate * 100); // Ceil as the ETSI standard requires the value to be rounded up
-    // Clip to min and max. Do this in the int domain as we don't want overflow before clipping.
-    yaw_rate = std::max<int>(yaw_rate_i, cam.cam.cam_parameters.high_frequency_container.basic_vehicle_container_high_frequency.yaw_rate.yaw_rate_value.MIN);
-    yaw_rate = std::min<int>(yaw_rate_i, cam.cam.cam_parameters.high_frequency_container.basic_vehicle_container_high_frequency.yaw_rate.yaw_rate_value.MAX);
-    cam.cam.cam_parameters.high_frequency_container.basic_vehicle_container_high_frequency.yaw_rate.yaw_rate_value.value = static_cast<int16_t>(yaw_rate);
+      // Set Yaw Rate
+      double yaw_rate = perception_msgs::object_access::getYawRate(state);
+      int yaw_rate_i = std::ceil(yaw_rate * 100);  // Ceil as the ETSI standard requires the value to be rounded up
+      // Clip to min and max. Do this in the int domain as we don't want overflow before clipping.
+      yaw_rate = std::max<int>(yaw_rate_i, cam.cam.cam_parameters.high_frequency_container
+                                               .basic_vehicle_container_high_frequency.yaw_rate.yaw_rate_value.MIN);
+      yaw_rate = std::min<int>(yaw_rate_i, cam.cam.cam_parameters.high_frequency_container
+                                               .basic_vehicle_container_high_frequency.yaw_rate.yaw_rate_value.MAX);
+      cam.cam.cam_parameters.high_frequency_container.basic_vehicle_container_high_frequency.yaw_rate.yaw_rate_value
+          .value = static_cast<int16_t>(yaw_rate);
 
-    // Set Acceleration Control (optional) TODO
+      // Set Acceleration Control (optional) TODO
 
-    // Set Lane Position (optional) TODO
+      // Set Lane Position (optional) TODO
 
-    // Set Steering Wheel Angle (optional) TODO
+      // Set Steering Wheel Angle (optional) TODO
 
-    // Set Vertical Acceleration (optional) TODO
+      // Set Vertical Acceleration (optional) TODO
 
-    // Set Performance Class (optional) TODO
+      // Set Performance Class (optional) TODO
 
-    // Set CEN DSRC Tolling Zone (optional) TODO
+      // Set CEN DSRC Tolling Zone (optional) TODO
 
-    break;
-  }
-  case 1: //RSU Vehicle
-    RCLCPP_DEBUG(rclcpp::get_logger("ad2etsi_converter_node"), "E->C: Vehicle is a RSU!");
-    break;
+      break;
+    }
+    case 1:  //RSU Vehicle
+      RCLCPP_DEBUG(rclcpp::get_logger("ad2etsi_converter_node"), "E->C: Vehicle is a RSU!");
+      break;
   }
 
   // Low Frequency Container (optional): vehicleRole, exteriorLights, pathHistory
   // TODO: Define if the low frequency container shall be added
   cam.cam.cam_parameters.low_frequency_container_is_present = true;
-  cam.cam.cam_parameters.low_frequency_container.choice = etsi_its_cam_msgs::LowFrequencyContainer::CHOICE_BASIC_VEHICLE_CONTAINER_LOW_FREQUENCY;
+  cam.cam.cam_parameters.low_frequency_container.choice =
+      etsi_its_cam_msgs::LowFrequencyContainer::CHOICE_BASIC_VEHICLE_CONTAINER_LOW_FREQUENCY;
 
   // Set Vehicle Role TODO
 
   // Set ExteriorLights
 
   try {
-    std::vector<bool> exterior_lights = {false, false, false, false, false, false, false, false}; //TODO: Get from ego_data
+    std::vector<bool> exterior_lights = {false, false, false, false,
+                                         false, false, false, false};  //TODO: Get from ego_data
     etsi_its_cam_msgs::access::setExteriorLights(cam, exterior_lights);
-  } catch (const std::invalid_argument& e) {
-    RCLCPP_WARN_STREAM(rclcpp::get_logger("ad2etsi_converter_node"), "E->C: Exterior Lights cannot be set: " << e.what());
+  } catch (const std::invalid_argument &e) {
+    RCLCPP_WARN_STREAM(rclcpp::get_logger("ad2etsi_converter_node"),
+                       "E->C: Exterior Lights cannot be set: " << e.what());
     // Dont throw this error as it is not fatal
   }
 
@@ -379,9 +413,7 @@ void egodata2cam(const perception_msgs::msg::EgoData &ego_data_raw, etsi_its_cam
   //   RCLCPP_DEBUG(rclcpp::get_logger("ad2etsi_converter_node"), "E->C: No past trajectory data for input EgoData");
   // }
 
-
   // Special Container -> first of all: vehicle role? TODO
-
 }
 
 }  // namespace ad2etsi

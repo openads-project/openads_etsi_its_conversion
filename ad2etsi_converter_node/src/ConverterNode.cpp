@@ -13,9 +13,10 @@
 
 namespace ad2etsi {
 // constants
-const std::string ConverterNode::kInputTopicCam = "~/cam_out"; //"/etsi_its_conversion/cam/out"; //original name: "~/cam_in";
+const std::string ConverterNode::kInputTopicCam =
+    "~/cam_out";  //"/etsi_its_conversion/cam/out"; //original name: "~/cam_in";
 const std::string ConverterNode::kOutputTopicCam = "~/cam_out";
-const std::string ConverterNode::kInputTopicEgoData = "/ego_data"; //original name: "~/egodata_in";
+const std::string ConverterNode::kInputTopicEgoData = "/ego_data";  //original name: "~/egodata_in";
 const std::string ConverterNode::kOutputTopicEgoData = "~/egodata_out";
 
 /**
@@ -24,7 +25,6 @@ const std::string ConverterNode::kOutputTopicEgoData = "~/egodata_out";
  */
 ConverterNode::ConverterNode(const rclcpp::NodeOptions& options)
     : rclcpp_lifecycle::LifecycleNode("ad2etsi_converter_node", options) {
-
   tf_buffer_ = std::make_unique<tf2_ros::Buffer>(this->get_clock());
   tf_listener_ = std::make_shared<tf2_ros::TransformListener>(*tf_buffer_);
 
@@ -34,10 +34,7 @@ ConverterNode::ConverterNode(const rclcpp::NodeOptions& options)
     this->trigger_transition(lifecycle_msgs::msg::Transition::TRANSITION_CONFIGURE);
   if (startup_state > lifecycle_msgs::msg::State::PRIMARY_STATE_INACTIVE)
     this->trigger_transition(lifecycle_msgs::msg::Transition::TRANSITION_ACTIVATE);
-
 }
-
-
 
 /**
  * @brief Declares and loads a ROS parameter
@@ -54,17 +51,12 @@ ConverterNode::ConverterNode(const rclcpp::NodeOptions& options)
  * @param additional_constraints additional constraints description
  */
 template <typename T>
-void ConverterNode::declareAndLoadParameter(const std::string& name,
-                                                         T& param,
-                                                         const std::string& description,
-                                                         const bool add_to_auto_reconfigurable_params,
-                                                         const bool is_required,
-                                                         const bool read_only,
-                                                         const std::optional<double>& from_value,
-                                                         const std::optional<double>& to_value,
-                                                         const std::optional<double>& step_value,
-                                                         const std::string& additional_constraints) {
-
+void ConverterNode::declareAndLoadParameter(const std::string& name, T& param, const std::string& description,
+                                            const bool add_to_auto_reconfigurable_params, const bool is_required,
+                                            const bool read_only, const std::optional<double>& from_value,
+                                            const std::optional<double>& to_value,
+                                            const std::optional<double>& step_value,
+                                            const std::string& additional_constraints) {
   rcl_interfaces::msg::ParameterDescriptor param_desc;
   param_desc.description = description;
   param_desc.additional_constraints = additional_constraints;
@@ -76,12 +68,16 @@ void ConverterNode::declareAndLoadParameter(const std::string& name,
     if constexpr (std::is_integral_v<T>) {
       rcl_interfaces::msg::IntegerRange range;
       T step = static_cast<T>(step_value.has_value() ? step_value.value() : 0);
-      range.set__from_value(static_cast<T>(from_value.value())).set__to_value(static_cast<T>(to_value.value())).set__step(step);
+      range.set__from_value(static_cast<T>(from_value.value()))
+          .set__to_value(static_cast<T>(to_value.value()))
+          .set__step(step);
       param_desc.integer_range = {range};
     } else if constexpr (std::is_floating_point_v<T>) {
       rcl_interfaces::msg::FloatingPointRange range;
       T step = static_cast<T>(step_value.has_value() ? step_value.value() : 0.0);
-      range.set__from_value(static_cast<T>(from_value.value())).set__to_value(static_cast<T>(to_value.value())).set__step(step);
+      range.set__from_value(static_cast<T>(from_value.value()))
+          .set__to_value(static_cast<T>(to_value.value()))
+          .set__step(step);
       param_desc.floating_point_range = {range};
     } else {
       RCLCPP_WARN(this->get_logger(), "Parameter type does not support specifying a range");
@@ -117,8 +113,6 @@ void ConverterNode::declareAndLoadParameter(const std::string& name,
   }
 }
 
-
-
 /**
  * @brief Sets up subscribers, publishers, and more.
  *
@@ -147,7 +141,8 @@ void ConverterNode::setup() {
  * @param parameters parameters
  * @return parameter change result
  */
-rcl_interfaces::msg::SetParametersResult ConverterNode::parametersCallback(const std::vector<rclcpp::Parameter>& parameters) {
+rcl_interfaces::msg::SetParametersResult ConverterNode::parametersCallback(
+    const std::vector<rclcpp::Parameter>& parameters) {
   for (const auto& param : parameters) {
     for (auto& auto_reconfigurable_param : auto_reconfigurable_params_) {
       if (param.get_name() == std::get<0>(auto_reconfigurable_param)) {
@@ -163,7 +158,6 @@ rcl_interfaces::msg::SetParametersResult ConverterNode::parametersCallback(const
   return result;
 }
 
-
 /**
  * @brief This callback is invoked when the subscriber receives a message
  *
@@ -172,7 +166,7 @@ rcl_interfaces::msg::SetParametersResult ConverterNode::parametersCallback(const
 void ConverterNode::camCallback(etsi_its_cam_msgs::msg::CAM::ConstSharedPtr msg) {
   // convert the received message and publish the result
   perception_msgs::msg::EgoData::UniquePtr egodata = std::make_unique<perception_msgs::msg::EgoData>();
-  try{
+  try {
     ad2etsi::cam2egodata(*msg, *egodata, this->now().seconds(), *tf_buffer_.get(), ego_target_frame, zone, is_northp);
     egodata_publisher_->publish(std::move(egodata));
   } catch (const std::exception& e) {
@@ -180,15 +174,17 @@ void ConverterNode::camCallback(etsi_its_cam_msgs::msg::CAM::ConstSharedPtr msg)
   }
 }
 
-/**
- * @brief This callback is invoked when the subscriber receives a message
+/**/**
+ * @brief 
+ * 
+ */
  *
  * @param[in] msg   input
  */
 void ConverterNode::egoDataCallback(perception_msgs::msg::EgoData::ConstSharedPtr msg) {
   // convert the received message and publish the result
   etsi_its_cam_msgs::msg::CAM::UniquePtr cam = std::make_unique<etsi_its_cam_msgs::msg::CAM>();
-  try{
+  try {
     ad2etsi::egodata2cam(*msg, *cam, *tf_buffer_.get(), zone, is_northp);
     cam_publisher_->publish(std::move(cam));
   } catch (const std::exception& e) {
@@ -222,12 +218,13 @@ void ConverterNode::cleanUp() {
 rclcpp_lifecycle::node_interfaces::LifecycleNodeInterface::CallbackReturn ConverterNode::on_configure(
     const rclcpp_lifecycle::State& state) {
   RCLCPP_INFO(get_logger(), "on_configure() is called from state %s.", state.label().c_str());
-// zone: 32
-//     is_northp: true
-//     ego_target_frame: map
+  // zone: 32
+  //     is_northp: true
+  //     ego_target_frame: map
   declareAndLoadParameter("zone", zone, "UTM zone this node will operate in", true, false, false, 1, 60, 1);
   declareAndLoadParameter("is_northp", is_northp, "UTM zone north or south?", true, false, false);
-  declareAndLoadParameter("ego_target_frame", ego_target_frame, "Frame in which EgoData will be generated", true, false, false);
+  declareAndLoadParameter("ego_target_frame", ego_target_frame, "Frame in which EgoData will be generated", true, false,
+                          false);
   setup();
 
   return rclcpp_lifecycle::node_interfaces::LifecycleNodeInterface::CallbackReturn::SUCCESS;
