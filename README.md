@@ -82,3 +82,66 @@ ros2 launch ad2etsi_converter_node ad2etsi_component_launch.py <arguments>
 | `is_northp` | `bool` | `true` | North or South of the UTM zone that the node will use for both directions |
 | `ego_target_frame` | `string` | `"map"` | Output frame for EgoData messages. Change this to `"utm_32N"` to inhibit another transform. |
 
+## Test setup
+
+Install the [map server](https://gitlab.ika.rwth-aachen.de/fb-fi/its-modules/localization/lanelet2_map_server) and [map interface](https://gitlab.ika.rwth-aachen.de/fb-fi/its-modules/localization/lanelet2_map_interface) to provide UTM to map conversions:
+
+```bash
+cd /docker-ros/ws/src/upstream
+git clone https://gitlab.ika.rwth-aachen.de/fb-fi/its-modules/localization/lanelet2_map_server.git
+git clone https://gitlab.ika.rwth-aachen.de/fb-fi/its-modules/localization/lanelet2_map_interface.git
+cd ../..
+colcon build --symlink-install --cmake-args '-DCMAKE_BUILD_TYPE=Debug' '-DCMAKE_EXPORT_COMPILE_COMMANDS=1'
+```
+
+Download a map and corresponding rosbag with EgoData, e.g. the [aseag.osm](https://gitlab.ika.rwth-aachen.de/fb-fi/its-modules/understanding/lanelet2_object_list_prediction/-/tree/ind-demo/maps?ref_type=tags) together with an [inD rosbag](https://gitlab.ika.rwth-aachen.de/fb-fi/its-modules/understanding/lanelet2_object_list_prediction/-/tree/ind-demo/bags?ref_type=tags). Store them in `ad2etsi_converter_node/maps` and `ad2etsi_converter_node/bags`, respectively.
+
+Create a params.yml file in the `maps` folder for the ll2 server like this:
+
+```yml
+/**:
+  ros__parameters:
+     map_filepath: "src/target/ad2etsi_converter_node/maps/aseag.osm"
+     origin_lat: 50.785638
+     origin_lon: 6.128974
+```
+
+Start the server using
+
+```bash
+cd /docker-ros/ws
+. ./install/setup.bash
+ros2 run lanelet2_map_server lanelet2_map_server --ros-args --params-file ./src/target/ad2etsi_converter_node/maps/params.yml -p use_sim_time:=True
+```
+
+In another terminal, start the rosbag replay:
+
+```bash
+cd /docker-ros/ws
+. ./install/setup.bash
+ros2 bag play --loop src/target/ad2etsi_converter_node/bags/recording_00_track_0/ --clock
+```
+
+In a third terminal, start the converter node with respective remappings:
+
+```bash
+cd /docker-ros/ws
+. ./install/setup.bash
+ros2 launch ad2etsi_converter_node ad2etsi_component_launch.py egodata_in:=/ego_data cam_in:=/ad2etsi_converter_node/cam_out
+```
+
+In a fourth terminal, start rviz:
+
+```bash
+cd /docker-ros/ws
+. ./install/setup.bash
+rviz2 -d src/target/ad2etsi_converter_node/rviz/demo.rviz
+```
+
+In a last terminal, set the sim time param for rviz:
+
+```bash
+cd /docker-ros/ws
+. ./install/setup.bash
+ros2 param set /rviz use_sim_time True
+```

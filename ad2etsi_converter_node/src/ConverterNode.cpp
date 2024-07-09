@@ -13,10 +13,9 @@
 
 namespace ad2etsi {
 // constants
-const std::string ConverterNode::kInputTopicCam =
-    "~/cam_out";  //"/etsi_its_conversion/cam/out"; //original name: "~/cam_in";
+const std::string ConverterNode::kInputTopicCam = "~/cam_in";
 const std::string ConverterNode::kOutputTopicCam = "~/cam_out";
-const std::string ConverterNode::kInputTopicEgoData = "/ego_data";  //original name: "~/egodata_in";
+const std::string ConverterNode::kInputTopicEgoData = "~/egodata_in";
 const std::string ConverterNode::kOutputTopicEgoData = "~/egodata_out";
 
 /**
