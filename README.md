@@ -25,7 +25,7 @@ ament_target_dependencies(<YOUR_TARGET>
 )
 ```
 
-In your code, you can then use
+In your node, you can then use
 ```cpp
 #include <ad2etsi_converters/Converters.hpp>
 
@@ -33,8 +33,13 @@ etsi_its_cam_msgs::msg::CAM cam;
 // Fill cam with content
 // ...
 perception_msgs::msg::EgoData egodata;
-ad2etsi::cam2egodata(cam, egodata);
+auto now = this->now().seconds();
+ad2etsi::cam2egodata(cam, egodata, now);
 ```
+Note that this overload automatically produces an egoData in the UTM frame 32N. By providing a different `zone` and/or `is_northp`, you can modify this.
+If you want the result to be transformed into a totally different frame, you can use the other overload, that also requires a tf buffer.
+
+The other way around, you always have to provide a tf buffer that knows the transfrom from the ego data's frame to the specified UTM frame.
 
 ### List of currently supported conversions:
 
@@ -58,9 +63,22 @@ ros2 launch ad2etsi_converter_node ad2etsi_component_launch.py <arguments>
 | Argument | Type | Default | Description |
 | --- | --- | --- | --- |
 | `composable_node_container` | `string` | `"own"` | The container into which the component shall be loaded. If `own`, then an own container will be started |
+| `params` | `string` | `"params.yml"` | Path of additional parameter file. The node's parameters are documented below. |
 | `startup_state` | `int` | `3` (active) | State according to [lifecycle documentation](#lifecycle) in which the node is started |
 | `cam_in` | `string` | `"~/cam_in"` | Input topic for CAM messages |
 | `cam_out` | `string` | `"~/cam_out"` | Output topic for CAM messages |
 | `egodata_in` | `string` | `"~/egodata_in"` | Input topic for EgoData messages |
 | `egodata_out` | `string` | `"~/egodata_out"` | Output topic for EgoData messages |
+
+    use_sim_time: true
+    zone: 32
+    is_northp: true
+    ego_target_frame: map
+| Parameter | Type | Default | Description |
+| --- | --- | --- | --- |
+| `startup_state` | `int` | `3` (active) | State according to [lifecycle documentation](#lifecycle) in which the node is started. If this is also specified in the launch command, the value in the `params.yml` will be ignored. |
+| `use_sim_time` | `bool` | `true` | Default ROS parameter that switches between real-time and sim-time, e.g. from CARLA or `ros2 bag play --clock` |
+| `zone` | `int` | `32` | Number of UTM zone that the node will use for both directions in the range `1-60`. |
+| `is_northp` | `bool` | `true` | North or South of the UTM zone that the node will use for both directions |
+| `ego_target_frame` | `string` | `"map"` | Output frame for EgoData messages. Change this to `"utm_32N"` to inhibit another transform. |
 

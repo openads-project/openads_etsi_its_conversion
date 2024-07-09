@@ -177,9 +177,12 @@ void cam2egodata(const etsi_its_cam_msgs::msg::CAM &cam, perception_msgs::msg::E
                  uint64_t now_in_seconds, tf2_ros::Buffer &tf_buffer_, const std::string &target_frame, int zone,
                  bool is_northp) {
   cam2egodata(cam, ego_data, now_in_seconds, zone, is_northp);
+
+  if (target_frame == ego_data.header.frame_id) {
+    return;  // No need to transform if the target frame is the same as the current frame
+  }
   perception_msgs::msg::EgoData tf_ego_data;
   geometry_msgs::msg::TransformStamped tf;
-
   try {
     tf = tf_buffer_.lookupTransform(target_frame, ego_data.header.frame_id, ego_data.header.stamp,
                                     rclcpp::Duration::from_seconds(0.01));
