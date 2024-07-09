@@ -1,4 +1,5 @@
 docker-ros
 .env
+bags
 
 __pycache__
