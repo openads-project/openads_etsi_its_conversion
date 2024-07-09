@@ -1,5 +1,6 @@
 docker-ros
 .env
 bags
+maps
 
 __pycache__
