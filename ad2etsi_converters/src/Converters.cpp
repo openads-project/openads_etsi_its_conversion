@@ -176,7 +176,7 @@ void cam2egodata(const etsi_its_cam_msgs::msg::CAM &cam, perception_msgs::msg::E
     tf2::doTransform(ego_data, tf_ego_data, tf);
   } catch (const tf2::TransformException &ex) {
     RCLCPP_ERROR_STREAM(rclcpp::get_logger("ad2etsi_converter_node"), "C->E: Could not transform " << ego_data.header.frame_id << " to " << target_frame << ": " << ex.what());
-    return;
+    throw(ex);
   }
 
   ego_data = std::move(tf_ego_data);
