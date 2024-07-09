@@ -19,6 +19,7 @@ find_package(perception_msgs_utils REQUIRED)
 find_package(etsi_its_msgs REQUIRED)
 find_package(etsi_its_msgs_utils REQUIRED)
 find_package(tf2 REQUIRED)
+find_package(tf2_perception_msgs REQUIRED)
 find_package(tf2_ros REQUIRED)
 
 set(TARGET_NAME ${PROJECT_NAME}_lib)
@@ -37,13 +38,14 @@ ament_target_dependencies(${TARGET_NAME}
   geometry_msgs
   perception_msgs
   perception_msgs_utils
+  tf2_perception_msgs
   rclcpp
   tf2
   tf2_ros
 )
 
 ament_export_targets(${TARGET_NAME}Targets HAS_LIBRARY_TARGET)
-ament_export_dependencies(etsi_its_msgs etsi_its_msgs_utils geometry_msgs perception_msgs perception_msgs_utils rclcpp tf2 tf2_ros)
+ament_export_dependencies(etsi_its_msgs etsi_its_msgs_utils geometry_msgs perception_msgs perception_msgs_utils rclcpp tf2 tf2_ros tf2_perception_msgs)
 
 install(DIRECTORY include/
   DESTINATION include
@@ -66,7 +68,6 @@ if(BUILD_TESTING)
 
   # define ament_lint config files
   set(ament_cmake_clang_format_CONFIG_FILE ${CMAKE_CURRENT_SOURCE_DIR}/../.vscode/format/.clang-format)
-  set(ament_cmake_clang_tidy_CONFIG_FILE ${CMAKE_CURRENT_SOURCE_DIR}/../.vscode/lint/.clang-tidy)
   set(ament_cmake_flake8_CONFIG_FILE ${CMAKE_CURRENT_SOURCE_DIR}/../.vscode/lint/ament_flake8.ini)
   
   ament_lint_auto_find_test_dependencies()

@@ -24,48 +24,93 @@ const std::string ConverterNode::kOutputTopicEgoData = "~/egodata_out";
  */
 ConverterNode::ConverterNode(const rclcpp::NodeOptions& options)
     : rclcpp_lifecycle::LifecycleNode("ad2etsi_converter_node", options) {
-  declareParameters();
+  tf_buffer_ = std::make_unique<tf2_ros::Buffer>(this->get_clock());
+  tf_listener_ = std::make_shared<tf2_ros::TransformListener>(*tf_buffer_);
 
-  int startup_state = this->get_parameter("startup_state").as_int();
-  if (startup_state > lifecycle_msgs::msg::State::PRIMARY_STATE_UNCONFIGURED) {
-    trigger_transition(lifecycle_msgs::msg::Transition::TRANSITION_CONFIGURE);
-  }
-  if (startup_state > lifecycle_msgs::msg::State::PRIMARY_STATE_INACTIVE) {
-    trigger_transition(lifecycle_msgs::msg::Transition::TRANSITION_ACTIVATE);
-  }
+  int startup_state = lifecycle_msgs::msg::State::PRIMARY_STATE_ACTIVE;
+  this->declareAndLoadParameter("startup_state", startup_state, "Initial lifecycle state", false, false, false);
+  if (startup_state > lifecycle_msgs::msg::State::PRIMARY_STATE_UNCONFIGURED)
+    this->trigger_transition(lifecycle_msgs::msg::Transition::TRANSITION_CONFIGURE);
+  if (startup_state > lifecycle_msgs::msg::State::PRIMARY_STATE_INACTIVE)
+    this->trigger_transition(lifecycle_msgs::msg::Transition::TRANSITION_ACTIVATE);
 }
 
 /**
- * @brief Declares a parameter, if it is not already declared
- * @tparam T anything convertible to either rclcpp::ParameterValue or
- * rclcpp::ParameterType
+ * @brief Declares and loads a ROS parameter
+ *
+ * @param name name
+ * @param param parameter variable to load into
+ * @param description description
+ * @param add_to_auto_reconfigurable_params enable reconfiguration of parameter
+ * @param is_required whether failure to load parameter will stop node
+ * @param read_only set parameter to read-only
+ * @param from_value parameter range minimum
+ * @param to_value parameter range maximum
+ * @param step_value parameter range step
+ * @param additional_constraints additional constraints description
  */
 template <typename T>
-void ConverterNode::declare_parameter_if_not_exists(const std::string& name, const T& type_or_default,
-                                                    const std::string& desc) {
-  auto params = list_parameters({name}, 1);
-  if (std::find(params.names.begin(), params.names.end(), name) == params.names.end()) {
-    rcl_interfaces::msg::ParameterDescriptor descriptor;
-    descriptor.description = desc;
-    declare_parameter(name, type_or_default, descriptor);
+void ConverterNode::declareAndLoadParameter(const std::string& name, T& param, const std::string& description,
+                                            const bool add_to_auto_reconfigurable_params, const bool is_required,
+                                            const bool read_only, const std::optional<double>& from_value,
+                                            const std::optional<double>& to_value,
+                                            const std::optional<double>& step_value,
+                                            const std::string& additional_constraints) {
+  rcl_interfaces::msg::ParameterDescriptor param_desc;
+  param_desc.description = description;
+  param_desc.additional_constraints = additional_constraints;
+  param_desc.read_only = read_only;
+
+  auto type = rclcpp::ParameterValue(param).get_type();
+
+  if (from_value.has_value() && to_value.has_value()) {
+    if constexpr (std::is_integral_v<T>) {
+      rcl_interfaces::msg::IntegerRange range;
+      T step = static_cast<T>(step_value.has_value() ? step_value.value() : 0);
+      range.set__from_value(static_cast<T>(from_value.value()))
+          .set__to_value(static_cast<T>(to_value.value()))
+          .set__step(step);
+      param_desc.integer_range = {range};
+    } else if constexpr (std::is_floating_point_v<T>) {
+      rcl_interfaces::msg::FloatingPointRange range;
+      T step = static_cast<T>(step_value.has_value() ? step_value.value() : 0.0);
+      range.set__from_value(static_cast<T>(from_value.value()))
+          .set__to_value(static_cast<T>(to_value.value()))
+          .set__step(step);
+      param_desc.floating_point_range = {range};
+    } else {
+      RCLCPP_WARN(this->get_logger(), "Parameter type does not support specifying a range");
+    }
+  }
+
+  this->declare_parameter(name, type, param_desc);
+
+  try {
+    param = this->get_parameter(name).get_value<T>();
+  } catch (rclcpp::exceptions::ParameterUninitializedException&) {
+    if (is_required) {
+      RCLCPP_FATAL_STREAM(this->get_logger(), "Missing required parameter '" << name << "', exiting");
+      exit(EXIT_FAILURE);
+    } else {
+      std::stringstream ss;
+      ss << "Missing parameter '" << name << "', using default value: ";
+      if constexpr (is_vector_v<T>) {
+        ss << "[";
+        for (const auto& element : param) ss << element << (&element != &param.back() ? ", " : "]");
+      } else {
+        ss << param;
+      }
+      RCLCPP_WARN_STREAM(this->get_logger(), ss.str());
+    }
+  }
+
+  if (add_to_auto_reconfigurable_params) {
+    std::function<void(const rclcpp::Parameter&)> setter = [&param](const rclcpp::Parameter& p) {
+      param = p.get_value<T>();
+    };
+    auto_reconfigurable_params_.push_back(std::make_tuple(name, setter));
   }
 }
-
-/**
- * @brief Declares all parameters that this node uses no matter which
- * architecture is used
- */
-void ConverterNode::declareParameters() {
-  // declare parameter with a simple text description
-  declare_parameter_if_not_exists("startup_state", lifecycle_msgs::msg::State::PRIMARY_STATE_ACTIVE,
-                                  "State to go to in startup");
-}
-
-/**
- * @brief Loads ROS parameters used in the node.
- *
- */
-void ConverterNode::loadParameters() {}
 
 /**
  * @brief Sets up subscribers, publishers, and more.
@@ -90,25 +135,24 @@ void ConverterNode::setup() {
 }
 
 /**
- * @brief This callback is invoked when a parameter value has changed
+ * @brief Handles reconfiguration when a parameter value is changed
  *
- * @param[in] parameters                                  input
- *
- * @return    rcl_interfaces::msg::SetParametersResult    output
+ * @param parameters parameters
+ * @return parameter change result
  */
 rcl_interfaces::msg::SetParametersResult ConverterNode::parametersCallback(
     const std::vector<rclcpp::Parameter>& parameters) {
-  // update timer with newly configured period parameter value
-  rcl_interfaces::msg::SetParametersResult result;
   for (const auto& param : parameters) {
-    if (param.get_name() == "TODO") {
-      //TODO: Does this node need parameters?
+    for (auto& auto_reconfigurable_param : auto_reconfigurable_params_) {
+      if (param.get_name() == std::get<0>(auto_reconfigurable_param)) {
+        std::get<1>(auto_reconfigurable_param)(param);
+      }
     }
   }
 
   // mark parameter change successful
+  rcl_interfaces::msg::SetParametersResult result;
   result.successful = true;
-  result.reason = "success";
 
   return result;
 }
@@ -121,8 +165,12 @@ rcl_interfaces::msg::SetParametersResult ConverterNode::parametersCallback(
 void ConverterNode::camCallback(etsi_its_cam_msgs::msg::CAM::ConstSharedPtr msg) {
   // convert the received message and publish the result
   perception_msgs::msg::EgoData::UniquePtr egodata = std::make_unique<perception_msgs::msg::EgoData>();
-  ad2etsi::cam2egodata(*msg, *egodata);
-  egodata_publisher_->publish(std::move(egodata));
+  try {
+    ad2etsi::cam2egodata(*msg, *egodata, this->now().seconds(), *tf_buffer_.get(), ego_target_frame, zone, is_northp);
+    egodata_publisher_->publish(std::move(egodata));
+  } catch (const std::exception& e) {
+    RCLCPP_ERROR(this->get_logger(), "Error converting CAM to EgoData: %s", e.what());
+  }
 }
 
 /**
@@ -133,8 +181,12 @@ void ConverterNode::camCallback(etsi_its_cam_msgs::msg::CAM::ConstSharedPtr msg)
 void ConverterNode::egoDataCallback(perception_msgs::msg::EgoData::ConstSharedPtr msg) {
   // convert the received message and publish the result
   etsi_its_cam_msgs::msg::CAM::UniquePtr cam = std::make_unique<etsi_its_cam_msgs::msg::CAM>();
-  ad2etsi::egodata2cam(*msg, *cam);
-  cam_publisher_->publish(std::move(cam));
+  try {
+    ad2etsi::egodata2cam(*msg, *cam, *tf_buffer_.get(), zone, is_northp);
+    cam_publisher_->publish(std::move(cam));
+  } catch (const std::exception& e) {
+    RCLCPP_ERROR(this->get_logger(), "Error converting EgoData to CAM: %s", e.what());
+  }
 }
 
 /**
@@ -163,8 +215,13 @@ void ConverterNode::cleanUp() {
 rclcpp_lifecycle::node_interfaces::LifecycleNodeInterface::CallbackReturn ConverterNode::on_configure(
     const rclcpp_lifecycle::State& state) {
   RCLCPP_INFO(get_logger(), "on_configure() is called from state %s.", state.label().c_str());
-
-  loadParameters();
+  // zone: 32
+  //     is_northp: true
+  //     ego_target_frame: map
+  declareAndLoadParameter("zone", zone, "UTM zone this node will operate in", true, false, false, 1, 60, 1);
+  declareAndLoadParameter("is_northp", is_northp, "UTM zone north or south?", true, false, false);
+  declareAndLoadParameter("ego_target_frame", ego_target_frame, "Frame in which EgoData will be generated", true, false,
+                          false);
   setup();
 
   return rclcpp_lifecycle::node_interfaces::LifecycleNodeInterface::CallbackReturn::SUCCESS;

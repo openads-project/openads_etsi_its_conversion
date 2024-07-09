@@ -25,7 +25,7 @@ ament_target_dependencies(<YOUR_TARGET>
 )
 ```
 
-In your code, you can then use
+In your node, you can then use
 ```cpp
 #include <ad2etsi_converters/Converters.hpp>
 
@@ -33,8 +33,13 @@ etsi_its_cam_msgs::msg::CAM cam;
 // Fill cam with content
 // ...
 perception_msgs::msg::EgoData egodata;
-ad2etsi::cam2egodata(cam, egodata);
+auto now = this->now().seconds();
+ad2etsi::cam2egodata(cam, egodata, now);
 ```
+Note that this overload automatically produces an egoData in the UTM frame 32N. By providing a different `zone` and/or `is_northp`, you can modify this.
+If you want the result to be transformed into a totally different frame, you can use the other overload, that also requires a tf buffer.
+
+The other way around, you always have to provide a tf buffer that knows the transfrom from the ego data's frame to the specified UTM frame.
 
 ### List of currently supported conversions:
 
@@ -44,46 +49,6 @@ ad2etsi::cam2egodata(cam, egodata);
 |                                                                                                                                                 |                                                                                                                                                     |                        |                        |
 |                                                                                                                                                 |                                                                                                                                                     |                        |                        |
 
-
-## tf2_ad2etsi_converters
-
-TF2, commonly used in ROS2 for its transformation capabilities between different frames, also provides a template to convert messages between different message types in its [convert.h](http://docs.ros.org/en/jade/api/tf2/html/convert_8h.html) header.
-This package specifies this template for all combinations listed [above](#list-of-currently-supported-conversions)
-
-### How to use the package
-
-In your `package.xml`, add the line
-```xml
-  <depend>ad2etsi_converters</depend>
-  <depend>tf2</depend>
-  <depend>tf2_ad2etsi_converters</depend>
-```
-
-In your `CMakeLists.txt` file, add
-```cmake
-find_package(ad2etsi_converters REQUIRED)
-find_package(tf2 REQUIRED)
-find_package(tf2_ad2etsi_converters REQUIRED)
-# ...
-ament_target_dependencies(<YOUR_TARGET>
-  ad2etsi_converters
-  tf2
-  tf2_ad2etsi_converters
-  # ...
-)
-```
-
-In your code, you can then use
-```cpp
-#include <tf2/convert.h>
-#include <tf2_ad2etsi_converters/tf2_ad2etsi_converters.hpp>
-
-etsi_its_cam_msgs::msg::CAM cam;
-// Fill cam with content
-// ...
-perception_msgs::msg::EgoData egodata;
-tf2::convert(cam, egodata);
-```
 
 ## ad2etsi_converter_node
 
@@ -98,9 +63,84 @@ ros2 launch ad2etsi_converter_node ad2etsi_component_launch.py <arguments>
 | Argument | Type | Default | Description |
 | --- | --- | --- | --- |
 | `composable_node_container` | `string` | `"own"` | The container into which the component shall be loaded. If `own`, then an own container will be started |
+| `params` | `string` | `"params.yml"` | Path of additional parameter file. The node's parameters are documented below. |
 | `startup_state` | `int` | `3` (active) | State according to [lifecycle documentation](#lifecycle) in which the node is started |
 | `cam_in` | `string` | `"~/cam_in"` | Input topic for CAM messages |
 | `cam_out` | `string` | `"~/cam_out"` | Output topic for CAM messages |
 | `egodata_in` | `string` | `"~/egodata_in"` | Input topic for EgoData messages |
 | `egodata_out` | `string` | `"~/egodata_out"` | Output topic for EgoData messages |
 
+| Parameter | Type | Default | Description |
+| --- | --- | --- | --- |
+| `startup_state` | `int` | `3` (active) | State according to [lifecycle documentation](#lifecycle) in which the node is started. If this is also specified in the launch command, the value in the `params.yml` will be ignored. |
+| `use_sim_time` | `bool` | `true` | Default ROS parameter that switches between real-time and sim-time, e.g. from CARLA or `ros2 bag play --clock` |
+| `zone` | `int` | `32` | Number of UTM zone that the node will use for both directions in the range `1-60`. |
+| `is_northp` | `bool` | `true` | North or South of the UTM zone that the node will use for both directions |
+| `ego_target_frame` | `string` | `"map"` | Output frame for EgoData messages. Change this to `"utm_32N"` to inhibit another transform. |
+
+## Test setup
+
+Install the [map server](https://gitlab.ika.rwth-aachen.de/fb-fi/its-modules/localization/lanelet2_map_server) and [map interface](https://gitlab.ika.rwth-aachen.de/fb-fi/its-modules/localization/lanelet2_map_interface) to provide UTM to map conversions:
+
+```bash
+cd /docker-ros/ws/src/upstream
+git clone https://gitlab.ika.rwth-aachen.de/fb-fi/its-modules/localization/lanelet2_map_server.git
+git clone https://gitlab.ika.rwth-aachen.de/fb-fi/its-modules/localization/lanelet2_map_interface.git
+cd ../..
+rosdep update
+sudo apt update
+rosdep install --from-paths src --ignore-src -r -y
+colcon build --symlink-install --cmake-args '-DCMAKE_BUILD_TYPE=Debug' '-DCMAKE_EXPORT_COMPILE_COMMANDS=1'
+```
+
+Download a map and corresponding rosbag with EgoData, e.g. the [aseag.osm](https://gitlab.ika.rwth-aachen.de/fb-fi/its-modules/understanding/lanelet2_object_list_prediction/-/tree/ind-demo/maps?ref_type=tags) together with an [inD rosbag](https://gitlab.ika.rwth-aachen.de/fb-fi/its-modules/understanding/lanelet2_object_list_prediction/-/tree/ind-demo/bags?ref_type=tags). Store them in `ad2etsi_converter_node/maps` and `ad2etsi_converter_node/bags`, respectively.
+
+Create a params.yml file in the `maps` folder for the ll2 server like this:
+
+```yml
+/**:
+  ros__parameters:
+     map_filepath: "src/target/ad2etsi_converter_node/maps/aseag.osm"
+     origin_lat: 50.785638
+     origin_lon: 6.128974
+```
+
+Start the server using
+
+```bash
+cd /docker-ros/ws
+. ./install/setup.bash
+ros2 run lanelet2_map_server lanelet2_map_server --ros-args --params-file ./src/target/ad2etsi_converter_node/maps/params.yml -p use_sim_time:=True
+```
+
+In another terminal, start the rosbag replay:
+
+```bash
+cd /docker-ros/ws
+. ./install/setup.bash
+ros2 bag play --loop src/target/ad2etsi_converter_node/bags/recording_00_track_0/ --clock
+```
+
+In a third terminal, start the converter node with respective remappings:
+
+```bash
+cd /docker-ros/ws
+. ./install/setup.bash
+ros2 launch ad2etsi_converter_node ad2etsi_component_launch.py egodata_in:=/ego_data cam_in:=/ad2etsi_converter_node/cam_out
+```
+
+In a fourth terminal, start rviz:
+
+```bash
+cd /docker-ros/ws
+. ./install/setup.bash
+rviz2 -d src/target/ad2etsi_converter_node/rviz/demo.rviz
+```
+
+In a last terminal, set the sim time param for rviz:
+
+```bash
+cd /docker-ros/ws
+. ./install/setup.bash
+ros2 param set /rviz use_sim_time True
+```
