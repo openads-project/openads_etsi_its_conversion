@@ -174,10 +174,8 @@ void ConverterNode::camCallback(etsi_its_cam_msgs::msg::CAM::ConstSharedPtr msg)
   }
 }
 
-/**/**
- * @brief 
- * 
- */
+/**
+ * @brief This callback is invoked when the subscriber receives a message
  *
  * @param[in] msg   input
  */
