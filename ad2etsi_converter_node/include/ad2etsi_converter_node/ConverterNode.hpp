@@ -8,6 +8,11 @@
 #include <rclcpp_lifecycle/lifecycle_publisher.hpp>
 
 namespace ad2etsi {
+
+template <typename C> struct is_vector : std::false_type {};    
+template <typename T,typename A> struct is_vector< std::vector<T,A> > : std::true_type {};    
+template <typename C> inline constexpr bool is_vector_v = is_vector<C>::value;
+
 class ConverterNode : public rclcpp_lifecycle::LifecycleNode {
  public:
   explicit ConverterNode(const rclcpp::NodeOptions& options);
@@ -31,11 +36,19 @@ class ConverterNode : public rclcpp_lifecycle::LifecycleNode {
       const rclcpp_lifecycle::State& state) override;
 
  private:
-  void declareParameters();
-  void loadParameters();
 
   template <typename T>
-  void declare_parameter_if_not_exists(const std::string& name, const T& type_or_default, const std::string& desc);
+  void declareAndLoadParameter(const std::string &name,
+                               T &param,
+                               const std::string &description,
+                               const bool add_to_auto_reconfigurable_params = true,
+                               const bool is_required = false,
+                               const bool read_only = false,
+                               const std::optional<double> &from_value = std::nullopt,
+                               const std::optional<double> &to_value = std::nullopt,
+                               const std::optional<double> &step_value = std::nullopt,
+                               const std::string &additional_constraints = "");
+
 
   void setup();
   void cleanUp();
@@ -46,6 +59,7 @@ class ConverterNode : public rclcpp_lifecycle::LifecycleNode {
   void egoDataCallback(perception_msgs::msg::EgoData::ConstSharedPtr msg);
 
   OnSetParametersCallbackHandle::SharedPtr parameters_callback_;
+  std::vector<std::tuple<std::string, std::function<void(const rclcpp::Parameter &)>>> auto_reconfigurable_params_;
 
   rclcpp_lifecycle::LifecyclePublisher<etsi_its_cam_msgs::msg::CAM>::SharedPtr cam_publisher_;
   rclcpp_lifecycle::LifecyclePublisher<perception_msgs::msg::EgoData>::SharedPtr egodata_publisher_;
@@ -55,6 +69,10 @@ class ConverterNode : public rclcpp_lifecycle::LifecycleNode {
 
   std::unique_ptr<tf2_ros::Buffer> tf_buffer_;
   std::shared_ptr<tf2_ros::TransformListener> tf_listener_;
+
+  int zone{32};
+  bool is_northp{true};
+  std::string ego_target_frame{"map"};
 };
 
 }  // namespace ad2etsi

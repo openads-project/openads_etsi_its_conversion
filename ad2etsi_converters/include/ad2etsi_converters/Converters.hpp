@@ -8,9 +8,12 @@
 
 namespace ad2etsi {
 
-void cam2egodata(const etsi_its_cam_msgs::msg::CAM &cam, perception_msgs::msg::EgoData &ego_data, tf2_ros::Buffer& tf_buffer_, uint64_t now_in_seconds);
+// Convert cam to egoData, which will be in utm_32N or another UTM zone specified by parameters
+void cam2egodata(const etsi_its_cam_msgs::msg::CAM &cam, perception_msgs::msg::EgoData &ego_data, uint64_t now_in_seconds, int zone=32, bool is_northp=true);
+// This overload wil additionally transform the result into the specified frame
+void cam2egodata(const etsi_its_cam_msgs::msg::CAM &cam, perception_msgs::msg::EgoData &ego_data, uint64_t now_in_seconds, tf2_ros::Buffer &tf_buffer_, const std::string &target_frame, int zone=32, bool is_northp=true);
 
-void egodata2cam(const perception_msgs::msg::EgoData &ego_data, etsi_its_cam_msgs::msg::CAM &cam, tf2_ros::Buffer& tf_buffer_);
+void egodata2cam(const perception_msgs::msg::EgoData &ego_data, etsi_its_cam_msgs::msg::CAM &cam, tf2_ros::Buffer& tf_buffer_, int zone=32, bool is_northp=true);
 
 using st = etsi_its_cam_msgs::msg::StationType;
 using oc = perception_msgs::msg::ObjectClassification;

@@ -9,7 +9,7 @@
  */
 namespace ad2etsi {
 
-void cam2egodata(const etsi_its_cam_msgs::msg::CAM &cam, perception_msgs::msg::EgoData &ego_data, tf2_ros::Buffer &tf_buffer_, uint64_t now_in_seconds) {
+void cam2egodata(const etsi_its_cam_msgs::msg::CAM &cam, perception_msgs::msg::EgoData &ego_data,  uint64_t now_in_seconds, int zone, bool is_northp) {
 
   // Set Header
   GenerationDeltaTime generation_delta_time = etsi_its_cam_msgs::access::getGenerationDeltaTime(cam);
@@ -49,8 +49,13 @@ void cam2egodata(const etsi_its_cam_msgs::msg::CAM &cam, perception_msgs::msg::E
   // -> classification is taken as the highest probability classification (100% probability)
   // -> classification enum is considered to be the same as the CAM station type enum
   uint8_t classification = etsi_its_cam_msgs::access::getStationType(cam);
-  classification = cam2egodataType.at(classification);
-  ego_data.state.classifications.push_back(perception_msgs::msg::ObjectClassification());
+  try {
+    classification = cam2egodataType.at(classification);
+  } catch(const std::out_of_range &e) {
+    RCLCPP_WARN_STREAM(rclcpp::get_logger("ad2etsi_converter_node"), "Received CAM message with type " << classification << " that cannot be converted. Using UNKNOWN.");
+    classification = oc::UNKNOWN;
+  }
+  ego_data.state.classifications.emplace_back();
   ego_data.state.classifications[0].type = classification;
   ego_data.state.classifications[0].probability = 1.0;
 
@@ -61,8 +66,6 @@ void cam2egodata(const etsi_its_cam_msgs::msg::CAM &cam, perception_msgs::msg::E
   ego_data.width = width;
 
   // Set Position
-  int zone = 32;
-  bool is_northp = true;
   geometry_msgs::msg::PointStamped point_stamped_utm = etsi_its_cam_msgs::access::getUTMPosition(cam, zone, is_northp);
   ego_data.header.frame_id = point_stamped_utm.header.frame_id; // Should be utm_32N
   RCLCPP_DEBUG_STREAM(rclcpp::get_logger("ad2etsi_converter_node"), "C->E: UTM E: " << point_stamped_utm.point.x);
@@ -161,48 +164,59 @@ void cam2egodata(const etsi_its_cam_msgs::msg::CAM &cam, perception_msgs::msg::E
   perception_msgs::object_access::setYawRate(ego_data, yaw_rate * 0.01);
 
   // Set the other variables -> see basic, high and low frequency containers in the CAM message
+}
 
+void cam2egodata(const etsi_its_cam_msgs::msg::CAM &cam, perception_msgs::msg::EgoData &ego_data, uint64_t now_in_seconds, tf2_ros::Buffer &tf_buffer_, const std::string &target_frame, int zone, bool is_northp) {
+  cam2egodata(cam, ego_data, now_in_seconds, zone, is_northp);
   perception_msgs::msg::EgoData tf_ego_data;
   geometry_msgs::msg::TransformStamped tf;
 
   try {
-      tf = tf_buffer_.lookupTransform("map", "utm_32N", ego_data.header.stamp, rclcpp::Duration::from_seconds(0.01));
-      tf2::doTransform(ego_data, tf_ego_data, tf);
+    tf = tf_buffer_.lookupTransform(target_frame, ego_data.header.frame_id, ego_data.header.stamp, rclcpp::Duration::from_seconds(0.01));
+    tf2::doTransform(ego_data, tf_ego_data, tf);
   } catch (const tf2::TransformException &ex) {
-      RCLCPP_ERROR_STREAM(rclcpp::get_logger("ad2etsi_converter_node"), "C->E: Could not transform map to utm_32N: " << ex.what());
-      return;
+    RCLCPP_ERROR_STREAM(rclcpp::get_logger("ad2etsi_converter_node"), "C->E: Could not transform " << ego_data.header.frame_id << " to " << target_frame << ": " << ex.what());
+    return;
   }
 
-  ego_data = tf_ego_data;
-
+  ego_data = std::move(tf_ego_data);
 }
 
-void egodata2cam(const perception_msgs::msg::EgoData &ego_data_raw, etsi_its_cam_msgs::msg::CAM &cam, tf2_ros::Buffer &tf_buffer_) {
+void egodata2cam(const perception_msgs::msg::EgoData &ego_data_raw, etsi_its_cam_msgs::msg::CAM &cam, tf2_ros::Buffer &tf_buffer_, int zone, bool is_northp) {
 
   geometry_msgs::msg::TransformStamped tf;
-  perception_msgs::msg::EgoData ego_data;
+  // Pointer that either points to the provided ego_data_raw, if that is already in the correct frame, or to the transformed one.
+  const perception_msgs::msg::EgoData* ego_data = &ego_data_raw;
+  // The transformed version will optionally be managed by this unique pointer.
+  std::unique_ptr<perception_msgs::msg::EgoData> ego_data_uptr;
 
-  try { // Map to UTM for the entire ego data
-    tf = tf_buffer_.lookupTransform("utm_32N", "map", ego_data_raw.header.stamp, rclcpp::Duration::from_seconds(0.01));
-    tf2::doTransform(ego_data_raw, ego_data, tf);
-  } catch (const tf2::TransformException &ex) {
-    RCLCPP_ERROR_STREAM(rclcpp::get_logger("ad2etsi_converter_node"), "E->C: Could not transform map to utm_32N: " << ex.what());
-    throw(ex);
+  const std::string utm_frame = "utm_" + std::to_string(zone) + (is_northp ? "N" : "S");
+
+  if(utm_frame != ego_data_raw.header.frame_id) {
+    try { // Map to UTM for the entire ego data
+      tf = tf_buffer_.lookupTransform(utm_frame, ego_data_raw.header.frame_id, ego_data_raw.header.stamp, rclcpp::Duration::from_seconds(0.01));
+      ego_data_uptr = std::make_unique<perception_msgs::msg::EgoData>();
+      tf2::doTransform(ego_data_raw, *ego_data_uptr, tf);
+      ego_data = ego_data_uptr.get();
+    } catch (const tf2::TransformException &ex) {
+      RCLCPP_ERROR_STREAM(rclcpp::get_logger("ad2etsi_converter_node"), "E->C: Could not transform " << ego_data_raw.header.frame_id << " to " << utm_frame << ": " << ex.what());
+      throw(ex);
+    }
   }
 
-  const perception_msgs::msg::ObjectState &state = ego_data.state;
+  const perception_msgs::msg::ObjectState &state = ego_data->state;
 
   // Set ITS PDU Header
-  const uint64_t station_id = ego_data.vehicle_id;
+  const uint64_t station_id = ego_data->vehicle_id;
   etsi_its_cam_msgs::access::setItsPduHeader(cam, station_id /*, protocol_version = 0*/);
 
   // Set GenerationDeltaTime
-  const uint64_t unix_nanosecs = rclcpp::Time(ego_data.header.stamp).nanoseconds();
+  const uint64_t unix_nanosecs = rclcpp::Time(ego_data->header.stamp).nanoseconds();
   RCLCPP_DEBUG_STREAM(rclcpp::get_logger("ad2etsi_converter_node"), "E->C: Unix Secs: " << (unix_nanosecs/1000000000ul) << "." << std::setfill('0') << std::setw(9) << (unix_nanosecs%1000000000ul));
 
-  etsi_its_cam_msgs::access::setGenerationDeltaTime(cam, unix_nanosecs, etsi_its_msgs::getLeapSecondInsertionsSince2004(static_cast<uint64_t>(ego_data.header.stamp.sec)));
+  etsi_its_cam_msgs::access::setGenerationDeltaTime(cam, unix_nanosecs, etsi_its_msgs::getLeapSecondInsertionsSince2004(static_cast<uint64_t>(ego_data->header.stamp.sec)));
   RCLCPP_DEBUG_STREAM(rclcpp::get_logger("ad2etsi_converter_node"), "E->C: Generation Delta Time: " << cam.cam.generation_delta_time.value);
-  
+
   // Basic Container
   // Set StationType
   uint8_t station_type = perception_msgs::object_access::getClassWithHighestProbability(state).type;
@@ -218,14 +232,12 @@ void egodata2cam(const perception_msgs::msg::EgoData &ego_data_raw, etsi_its_cam
   const geometry_msgs::msg::Pose pose = perception_msgs::object_access::getPose(state);
   geometry_msgs::msg::PointStamped point_stamped;
   point_stamped.point = pose.position;
-  point_stamped.header = ego_data.header;
+  point_stamped.header = ego_data->header;
 
   RCLCPP_DEBUG_STREAM(rclcpp::get_logger("ad2etsi_converter_node"), "E->C: X: " << perception_msgs::object_access::getX(state));
   RCLCPP_DEBUG_STREAM(rclcpp::get_logger("ad2etsi_converter_node"), "E->C: Y: " << perception_msgs::object_access::getY(state));
   RCLCPP_DEBUG_STREAM(rclcpp::get_logger("ad2etsi_converter_node"), "E->C: Z: " << perception_msgs::object_access::getZ(state));
 
-  constexpr int zone = 32;
-  constexpr bool is_northp = true;
   if(3 <= station_type && station_type <= 11)
   {
     // If the station type of the originating ITS-S is set to one out of the values 3 to 11
@@ -235,7 +247,7 @@ void egodata2cam(const perception_msgs::msg::EgoData &ego_data_raw, etsi_its_cam
     tf2::Quaternion q;
     tf2::fromMsg(pose.orientation, q);
     tf2::Matrix3x3 m{q};
-    tf2::Vector3 offset{ego_data.length/2.0, 0.0, -ego_data.height/2.0};
+    tf2::Vector3 offset{ego_data->length/2.0, 0.0, -ego_data->height/2.0};
     offset = m * offset;
     point_stamped.point.x += offset.x();
     point_stamped.point.y += offset.y();
@@ -272,8 +284,8 @@ void egodata2cam(const perception_msgs::msg::EgoData &ego_data_raw, etsi_its_cam
       cam.cam.cam_parameters.high_frequency_container.basic_vehicle_container_high_frequency.drive_direction.FORWARD; 
 
     // Set VehicleDimensions
-    double vehicle_length = ego_data.length;
-    double vehicle_width = ego_data.width;
+    double vehicle_length = ego_data->length;
+    double vehicle_width = ego_data->width;
     etsi_its_cam_msgs::access::setVehicleDimensions(cam, vehicle_length, vehicle_width);
 
     // Set LongitudinalAcceleration and LateralAcceleration
@@ -330,15 +342,15 @@ void egodata2cam(const perception_msgs::msg::EgoData &ego_data_raw, etsi_its_cam
   }
 
   // // Set PathHistory TODO: Check if this implementation works and comment it out / correct it
-  // if (ego_data.trajectory_past.size() > 0) {
+  // if (ego_data->trajectory_past.size() > 0) {
 
   //   std::vector<ReferencePosition> past_reference_points;
   //   //PathHistory path_history;
-  //   size_t max_iteration = std::min(ego_data.trajectory_past.size(), static_cast<size_t>(cam.cam.cam_parameters.low_frequency_container.basic_vehicle_container_low_frequency.path_history.MAX_SIZE)); //limit hardcoded as 40 as in the ETSI standard
+  //   size_t max_iteration = std::min(ego_data->trajectory_past.size(), static_cast<size_t>(cam.cam.cam_parameters.low_frequency_container.basic_vehicle_container_low_frequency.path_history.MAX_SIZE)); //limit hardcoded as 40 as in the ETSI standard
   //   for (size_t i = 0; i < max_iteration; i++) {
   //     geometry_msgs::msg::PointStamped point_stamped;
-  //     point_stamped.point = perception_msgs::object_access::getPosition(ego_data.trajectory_past[i]);
-  //     point_stamped.header = ego_data.trajectory_past[i].header;
+  //     point_stamped.point = perception_msgs::object_access::getPosition(ego_data->trajectory_past[i]);
+  //     point_stamped.header = ego_data->trajectory_past[i].header;
 
   //     past_reference_points.push_back(ReferencePosition{});
   //     etsi_its_msgs::cdd_access::setFromUTMPosition(past_reference_points.back(), point_stamped, zone, is_northp);
@@ -350,14 +362,14 @@ void egodata2cam(const perception_msgs::msg::EgoData &ego_data_raw, etsi_its_cam
   //   path_points_array[0].path_position.delta_longitude.value = etsi_its_cam_msgs::access::getLongitude(cam) - past_reference_points[0].longitude.value;
   //   path_points_array[0].path_position.delta_altitude.value = etsi_its_cam_msgs::access::getAltitude(cam) - past_reference_points[0].altitude.altitude_value.value;
   //   path_points_array[0].path_delta_time_is_present = true;
-  //   path_points_array[0].path_delta_time.value = (rclcpp::Time(ego_data.header.stamp.sec) - rclcpp::Time(ego_data.trajectory_past[0].header.stamp)).nanoseconds()/10000000ul ; //in multiples of 10ms
+  //   path_points_array[0].path_delta_time.value = (rclcpp::Time(ego_data->header.stamp.sec) - rclcpp::Time(ego_data->trajectory_past[0].header.stamp)).nanoseconds()/10000000ul ; //in multiples of 10ms
 
   //   for (size_t i = 1; i < past_reference_points.size(); i++) {
   //     path_points_array[i].path_position.delta_latitude.value = past_reference_points[i-1].latitude.value - past_reference_points[i].latitude.value;
   //     path_points_array[i].path_position.delta_longitude.value = past_reference_points[i-1].longitude.value - past_reference_points[i].longitude.value;
   //     path_points_array[i].path_position.delta_altitude.value = past_reference_points[i-1].altitude.altitude_value.value - past_reference_points[i].altitude.altitude_value.value;
   //     path_points_array[i].path_delta_time_is_present = true;
-  //     path_points_array[i].path_delta_time.value = (rclcpp::Time(ego_data.trajectory_past[i-1].header.stamp) - rclcpp::Time(ego_data.trajectory_past[i].header.stamp)).nanoseconds()/10000000ul ; //in multiples of 10ms
+  //     path_points_array[i].path_delta_time.value = (rclcpp::Time(ego_data->trajectory_past[i-1].header.stamp) - rclcpp::Time(ego_data->trajectory_past[i].header.stamp)).nanoseconds()/10000000ul ; //in multiples of 10ms
   //   }
 
   //   cam.cam.cam_parameters.low_frequency_container.basic_vehicle_container_low_frequency.path_history.array = std::move(path_points_array);
