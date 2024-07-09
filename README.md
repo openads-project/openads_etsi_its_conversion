@@ -91,6 +91,9 @@ cd /docker-ros/ws/src/upstream
 git clone https://gitlab.ika.rwth-aachen.de/fb-fi/its-modules/localization/lanelet2_map_server.git
 git clone https://gitlab.ika.rwth-aachen.de/fb-fi/its-modules/localization/lanelet2_map_interface.git
 cd ../..
+rosdep update
+sudo apt update
+rosdep install --from-paths src --ignore-src -r -y
 colcon build --symlink-install --cmake-args '-DCMAKE_BUILD_TYPE=Debug' '-DCMAKE_EXPORT_COMPILE_COMMANDS=1'
 ```
 

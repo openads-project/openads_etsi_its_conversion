@@ -6,9 +6,8 @@ Panels:
       Expanded:
         - /Global Options1
         - /Status1
-        - /EgoDataDisplay1/Acceleration arrow1
-        - /EgoDataDisplay2/Velocity arrow1
-        - /EgoDataDisplay2/Acceleration arrow1
+        - /EgoData2/Velocity arrow1
+        - /EgoData2/Acceleration arrow1
       Splitter Ratio: 0.5
     Tree Height: 752
   - Class: rviz_common/Selection
@@ -95,15 +94,31 @@ Visualization Manager:
         Value: true
       Alpha: 0.5
       Bounding box: true
-      Class: perception_msgs/EgoDataDisplay
+      Class: perception_msgs/EgoData
       Color: 255; 0; 25
       Enabled: true
-      Name: EgoDataDisplay
+      Name: EgoData
       Orientation: true
+      Planned Trajectory:
+        Alpha: 0.10000000149011612
+        Color Coding: Velocity-dependent Coloring
+        Color Options:
+          Base Color: 0; 170; 0
+          Negative dynamics: 0; 0; 0
+          Positive dynamics: 255; 0; 0
+          Value: " "
+        Parameter Options:
+          Value: " "
+          max. acceleration [m/s²]: 5
+          max. velocity  [km/h]: 50
+        Value: true
       Text information:
         Char height: 4
         Value: false
         Velocity: true
+      Timeout:
+        Duration: 1
+        Value: true
       Topic:
         Depth: 5
         Durability Policy: Volatile
@@ -117,6 +132,7 @@ Visualization Manager:
         Value: true
         Velocity Color: 255; 0; 255
         Velocity scale: 1
+      Visualize Z dimension: true
     - Class: etsi_its_msgs/CAMDisplay
       Color: 25; 0; 255
       Enabled: true
@@ -143,15 +159,31 @@ Visualization Manager:
         Value: true
       Alpha: 0.5
       Bounding box: true
-      Class: perception_msgs/EgoDataDisplay
+      Class: perception_msgs/EgoData
       Color: 255; 255; 0
       Enabled: true
-      Name: EgoDataDisplay
+      Name: EgoData
       Orientation: true
+      Planned Trajectory:
+        Alpha: 0.10000000149011612
+        Color Coding: Velocity-dependent Coloring
+        Color Options:
+          Base Color: 0; 170; 0
+          Negative dynamics: 0; 0; 0
+          Positive dynamics: 255; 0; 0
+          Value: " "
+        Parameter Options:
+          Value: " "
+          max. acceleration [m/s²]: 5
+          max. velocity  [km/h]: 50
+        Value: true
       Text information:
         Char height: 4
         Value: false
         Velocity: true
+      Timeout:
+        Duration: 1
+        Value: true
       Topic:
         Depth: 5
         Durability Policy: Volatile
@@ -165,6 +197,7 @@ Visualization Manager:
         Value: true
         Velocity Color: 255; 255; 0
         Velocity scale: 1
+      Visualize Z dimension: true
   Enabled: true
   Global Options:
     Background Color: 48; 48; 48
