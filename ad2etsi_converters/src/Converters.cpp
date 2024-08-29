@@ -426,48 +426,30 @@ void cpm2objectlist(const etsi_its_cpm_ts_msgs::msg::CollectivePerceptionMessage
 
 void objectlist2cpm(const perception_msgs::msg::ObjectList &objectlist_raw,
                     etsi_its_cpm_ts_msgs::msg::CollectivePerceptionMessage &collective_perception_message,
-                    tf2_ros::Buffer &tf_buffer_) {
+                    tf2_ros::Buffer &tf_buffer_, int zone, bool is_northp) {
   RCLCPP_INFO(rclcpp::get_logger("ad2etsi_converter_node"), "CONVERTING Object list TO CPM");
 
   geometry_msgs::msg::TransformStamped tf;
   perception_msgs::msg::ObjectList objectlist;
 
-  try {  // Map to UTM for the entire ego data
-    tf =
-        tf_buffer_.lookupTransform("utm_32N", "map", objectlist_raw.header.stamp, rclcpp::Duration::from_seconds(0.01));
-    tf2::doTransform(objectlist_raw, objectlist, tf);
-  } catch (const tf2::TransformException &ex) {
-    RCLCPP_ERROR_STREAM(rclcpp::get_logger("ad2etsi_converter_node"),
-                        "O->CPM: Could not transform map to utm_32N: " << ex.what());
-    // set to 0 0 0 if transformation fails
+  // try {  // Map to UTM for the entire object list
+  //   tf =
+  //       tf_buffer_.lookupTransform("map", "utm_32N", objectlist_raw.header.stamp, rclcpp::Duration::from_seconds(0.01));
+  //   tf2::doTransform(objectlist_raw, objectlist, tf);
+  // } catch (const tf2::TransformException &ex) {
+  //   RCLCPP_ERROR_STREAM(rclcpp::get_logger("ad2etsi_converter_node"),
+  //                       "O->CPM: Could not transform map to utm_32N: " << ex.what());
+  //   // set to 0 0 0 if transformation fails
 
-    return;
-  }
+  //   return;
+  // }
 
-  //perception_msgs::msg::ObjectState state = ego_data.state;
-
-  // // Set ITS PDU Header
-  // int station_id = ego_data.vehicle_id;
-  // etsi_its_cam_msgs::access::setItsPduHeader(cam, station_id /*, protocol_version = 0*/);
-  // RCLCPP_INFO(rclcpp::get_logger("ad2etsi_converter_node"), "E->C: Header done");
-
-  // // Set GenerationDeltaTime
-
-  // uint64_t unix_nanosecs = ego_data.header.stamp.sec * 1e9 + ego_data.header.stamp.nanosec;
-  // RCLCPP_INFO_STREAM(rclcpp::get_logger("ad2etsi_converter_node"), "E->C: Unix Nanosecs: " << unix_nanosecs);
-
-  // etsi_its_cam_msgs::access::setGenerationDeltaTime(
-  //     cam, unix_nanosecs, etsi_its_msgs::getLeapSecondInsertionsSince2004((uint64_t)ego_data.header.stamp.sec));
-
-  // RCLCPP_INFO_STREAM(rclcpp::get_logger("ad2etsi_converter_node"),
-  //                    "E->C: Generation Delta Time: " << cam.cam.generation_delta_time.value);
-  // RCLCPP_INFO(rclcpp::get_logger("ad2etsi_converter_node"), "E->C: Delta Time done");
-
-  // Set ReferencePosition
-
+  
   // if perceived object is not empty
   if (objectlist.objects.size() > 0) {
     // if transformation from map to origin point exists
+
+    RCLCPP_INFO(rclcpp::get_logger("ad2etsi_converter_node"), "1");
 
     perception_msgs::msg::Object object;
     object = objectlist.objects[0];
@@ -486,8 +468,13 @@ void objectlist2cpm(const perception_msgs::msg::ObjectList &objectlist_raw,
   } else {
   }
 
+  RCLCPP_INFO(rclcpp::get_logger("ad2etsi_converter_node"), "2");
+
   // set cpm_container ID
   setContainerID(collective_perception_message, 0);
+  RCLCPP_DEBUG_STREAM(rclcpp::get_logger("ad2etsi_converter_node"), "CPM->O: Container ID: ");
+
+  RCLCPP_INFO(rclcpp::get_logger("ad2etsi_converter_node"), "3");
 
   // Set number of perceived objects
   setNumberOfPerceivedObjects(collective_perception_message, objectlist.objects.size());
@@ -636,7 +623,7 @@ inline void setNumberPercievedObjects(
    *
    * @param collective_perception_message CollectivePerceptionMessage to set the ContainerID
    */
-inline void setContainerID(etsi_its_cpm_ts_msgs::msg::CollectivePerceptionMessage &collective_perception_message,
+void setContainerID(etsi_its_cpm_ts_msgs::msg::CollectivePerceptionMessage &collective_perception_message,
                            int value) {
   collective_perception_message.payload.cpm_containers.value.array[0].container_id.value = value;
 }

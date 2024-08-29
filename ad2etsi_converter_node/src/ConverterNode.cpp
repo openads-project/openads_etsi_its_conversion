@@ -17,7 +17,7 @@ const std::string ConverterNode::kInputTopicCam = "~/cam_in";
 const std::string ConverterNode::kOutputTopicCam = "~/cam_out";
 const std::string ConverterNode::kInputTopicEgoData = "~/egodata_in";
 const std::string ConverterNode::kOutputTopicEgoData = "~/egodata_out";
-const std::string ConverterNode::kInputTopicObjectList = "~/objectlist_in";
+const std::string ConverterNode::kInputTopicObjectList = "/object_list";
 const std::string ConverterNode::kOutputTopicObjectList = "~/objectlist_out";
 const std::string ConverterNode::kOutputTopicCollectivePerceptionMessage = "~/cpm_out";
 const std::string ConverterNode::kInputTopicCollectivePerceptionMessage = "~/cpm_in";
@@ -133,9 +133,9 @@ void ConverterNode::setup() {
   egodata_subscriber_ = this->create_subscription<perception_msgs::msg::EgoData>(
       kInputTopicEgoData, 10, std::bind(&ConverterNode::egoDataCallback, this, std::placeholders::_1));
   RCLCPP_INFO(this->get_logger(), "Subscribed to '%s'", egodata_subscriber_->get_topic_name());
-  cpm_subscriber_ = this->create_subscription<etsi_its_cpm_ts_msgs::msg::CollectivePerceptionMessage>(
-      kInputTopicCollectivePerceptionMessage, 10, std::bind(&ConverterNode::cpmCallback, this, std::placeholders::_1));
-  RCLCPP_INFO(this->get_logger(), "Subscribed to '%s'", cpm_subscriber_->get_topic_name());
+  // cpm_subscriber_ = this->create_subscription<etsi_its_cpm_ts_msgs::msg::CollectivePerceptionMessage>(
+  //     kInputTopicCollectivePerceptionMessage, 10, std::bind(&ConverterNode::cpmCallback, this, std::placeholders::_1));
+  // RCLCPP_INFO(this->get_logger(), "Subscribed to '%s'", cpm_subscriber_->get_topic_name());
   objectlist_subscriber_ = this->create_subscription<perception_msgs::msg::ObjectList>(
       kInputTopicObjectList, 10, std::bind(&ConverterNode::objectListCallback, this, std::placeholders::_1));
   RCLCPP_INFO(this->get_logger(), "Subscribed to '%s'", objectlist_subscriber_->get_topic_name());
