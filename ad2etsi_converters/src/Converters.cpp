@@ -420,288 +420,9 @@ void egodata2cam(const perception_msgs::msg::EgoData &ego_data_raw, etsi_its_cam
   // Special Container -> first of all: vehicle role? TODO
 }
 
-void cpm2objectlist(const etsi_its_cpm_msgs::msg::CollectivePerceptionMessage &collective_perception_message,
+void cpm2objectlist(const etsi_its_cpm_ts_msgs::msg::CollectivePerceptionMessage &collective_perception_message,
                     perception_msgs::msg::ObjectList &object_list, tf2_ros::Buffer &tf_buffer_,
-                    uint64_t now_in_seconds) {
-  RCLCPP_INFO(rclcpp::get_logger("ad2etsi_converter_node"), "CONVERTING CollectivePerceptionMessage TO ObjectList");
-
-  geometry_msgs::msg::TransformStamped tf;
-
-  // Set Header
-  ReferenceTime reference_time = getReferenceTime(collective_perception_message);
-  RCLCPP_INFO_STREAM(rclcpp::get_logger("ad2etsi_converter_node"),
-                     "C->E: Generation Delta Time: " << generation_delta_time.value);
-  TimestampIts t_its_estimate;
-  t_its_estimate.value = 0.00001;
-  RCLCPP_INFO_STREAM(rclcpp::get_logger("ad2etsi_converter_node"),
-                     "C->E: Estimate TS set to: " << t_its_estimate.value);
-  uint64_t unix_nanosecs_total = etsi_its_cam_msgs::access::getUnixNanosecondsFromGenerationDeltaTime(
-      generation_delta_time, t_its_estimate, etsi_its_msgs::getLeapSecondInsertionsSince2004(now_in_seconds));
-  uint64_t unix_secs = unix_nanosecs_total / 1e9;
-  uint64_t unix_nsecs = unix_nanosecs_total % (uint64_t)1e9;
-  object_list.header.stamp.sec = unix_secs;
-  object_list.header.stamp.nanosec = unix_nsecs;
-  RCLCPP_INFO_STREAM(rclcpp::get_logger("ad2etsi_converter_node"),
-                     "C->E: Unix Nanosecs: " << ego_data.header.stamp.sec * 1e9 + ego_data.header.stamp.nanosec);
-  RCLCPP_INFO(rclcpp::get_logger("ad2etsi_converter_node"), "C->E: Header done");
-
-  // Set Objects
-
-  for (size_t i = 0; i < collective_perception_message.payload.cpm_containers.container_data.perceived_object_container
-                             .perceived_objects.size();
-       i++) {
-    // Set Lifetime ID of Object
-
-    uint64 object_id = getObjectID(collective_perception_message, i);
-    object_list.objects[i].id = object_id;
-
-    // Set existence probability of Object
-
-    // Set state of Object
-
-    double X = getLongitudeOfObject(collective_perception_message, i);
-    perception_msgs::object_access::setX(object_list.objects[i].state, X);
-
-    double Y = getLatitudeOfObject(collective_perception_message, i);
-    perception_msgs::object_access::setY(object_list.objects[i].state, Y);
-
-    double Z = getAltitudeOfObject(collective_perception_message, i);
-    perception_msgs::object_access::setZ(object_list.objects[i].state, Z);
-
-    object_list.objects[i].continuous_state.Z = getAltitudeOfObject(collective_perception_message, i);
-
-    object_list.objects[i].continuous_state.VEL_LON = getAltitudeOfObject(collective_perception_message, i);
-    object_list.objects[i].continuous_state.VEL_LAT = getAltitudeOfObject(collective_perception_message, i);
-    object_list.objects[i].continuous_state.Z = getAltitudeOfObject(collective_perception_message, i);
-
-    etsi_its_cam_msgs::msg::CAM cam = collective_perception_message.cam_container.cam_elements[i];
-    perception_msgs::msg::ObjectData ego_data;
-    cam2egodata(cam, ego_data, tf_buffer_);
-    object_list.objects.push_back(ego_data);
-  }
-
-  // Set Vehicle ID
-  uint32_t vehicle_id = etsi_its_cam_msgs::access::getStationID(cam);
-  ego_data.vehicle_id = vehicle_id;
-  RCLCPP_INFO_STREAM(rclcpp::get_logger("ad2etsi_converter_node"), "C->E: Vehicle ID from CAM: " << vehicle_id);
-  RCLCPP_INFO(rclcpp::get_logger("ad2etsi_converter_node"), "C->E: Vehicle ID done");
-
-  // Set State
-
-  // Initialize State
-  perception_msgs::object_access::initializeState(ego_data, 1);  // model_id for EgoData = 1
-  RCLCPP_INFO(rclcpp::get_logger("ad2etsi_converter_node"), "C->E: State initialized");
-
-  // Set Header -> reverse engineer from the setter function
-  ego_data.state.header.stamp.sec = unix_secs;
-  ego_data.state.header.stamp.nanosec = unix_nsecs;
-  RCLCPP_INFO(rclcpp::get_logger("ad2etsi_converter_node"), "C->E: State Header done");
-
-  // Set Sensor ID (TODO: no info in cam)
-
-  // Set Classification
-  // -> classification is taken as the highest probability classification (100% probability)
-  // -> classification enum is considered to be the same as the CAM station type enum
-  uint8_t classification = etsi_its_cam_msgs::access::getStationType(cam);
-  ego_data.state.classifications.push_back(perception_msgs::msg::ObjectClassification());
-  ego_data.state.classifications[0].type = classification;
-  ego_data.state.classifications[0].probability = 1.0;
-
-  RCLCPP_INFO_STREAM(rclcpp::get_logger("ad2etsi_converter_node"),
-                     "C->E: Classification: " << ego_data.state.classifications[0].type);
-  RCLCPP_INFO(rclcpp::get_logger("ad2etsi_converter_node"), "C->E: Classification done");
-
-  // Set Reference Point (TODO: no info in cam)
-
-  // Set Position
-  double latitude = etsi_its_cam_msgs::access::getLatitude(cam);
-  double longitude = etsi_its_cam_msgs::access::getLongitude(cam);
-  double altitude = etsi_its_cam_msgs::access::getAltitude(cam);
-  RCLCPP_INFO_STREAM(rclcpp::get_logger("ad2etsi_converter_node"), "C->E: DG lat: " << latitude);
-  RCLCPP_INFO_STREAM(rclcpp::get_logger("ad2etsi_converter_node"), "C->E: DG long: " << longitude);
-  RCLCPP_INFO_STREAM(rclcpp::get_logger("ad2etsi_converter_node"), "C->E: DG alt: " << altitude);
-
-  int zone = 32;
-  bool is_northp = true;
-  geometry_msgs::msg::PointStamped point_stamped_utm = etsi_its_cam_msgs::access::getUTMPosition(cam, zone, is_northp);
-  RCLCPP_INFO_STREAM(rclcpp::get_logger("ad2etsi_converter_node"), "C->E: UTM E: " << point_stamped_utm.point.x);
-  RCLCPP_INFO_STREAM(rclcpp::get_logger("ad2etsi_converter_node"), "C->E: UTM N: " << point_stamped_utm.point.y);
-  RCLCPP_INFO_STREAM(rclcpp::get_logger("ad2etsi_converter_node"), "C->E: UTM Z: " << point_stamped_utm.point.z);
-  /*
-        geometry_msgs::msg::TransformStamped tf;
-        geometry_msgs::msg::PointStamped point_stamped;
-
-        try {
-            tf = tf_buffer_.lookupTransform("map", "utm_32N", ego_data.header.stamp, rclcpp::Duration::from_seconds(0.01));
-            tf2::doTransform(point_stamped_utm, point_stamped, tf);
-        } catch (const tf2::TransformException &ex) {
-            RCLCPP_ERROR_STREAM(rclcpp::get_logger("ad2etsi_converter_node"), "C->E: Could not transform map to utm_32N: " << ex.what());
-            return;
-        } */
-
-  ego_data.header.frame_id = "map";
-  ego_data.state.header.frame_id = "map";
-  perception_msgs::object_access::setPosition(ego_data, point_stamped_utm.point);
-
-  /*     RCLCPP_INFO_STREAM(rclcpp::get_logger("ad2etsi_converter_node"), "C->E: X: " << perception_msgs::object_access::getX(ego_data));
-        RCLCPP_INFO_STREAM(rclcpp::get_logger("ad2etsi_converter_node"), "C->E: Y: " << perception_msgs::object_access::getY(ego_data));
-        RCLCPP_INFO_STREAM(rclcpp::get_logger("ad2etsi_converter_node"), "C->E: Z: " << perception_msgs::object_access::getZ(ego_data)); */
-
-  RCLCPP_INFO(rclcpp::get_logger("ad2etsi_converter_node"), "C->E: Position done");
-
-  // Set Trajectory Past
-  PathHistory path_history =
-      cam.cam.cam_parameters.low_frequency_container.basic_vehicle_container_low_frequency.path_history;
-  RCLCPP_INFO_STREAM(rclcpp::get_logger("ad2etsi_converter_node"),
-                     "C->E: Trajectory Past size: " << path_history.array.size());
-  if (path_history.array.size() > 0) {
-    RCLCPP_INFO(rclcpp::get_logger("ad2etsi_converter_node"), "C->E: Past trajectory data for input CAM found");
-    std::vector<etsi_its_cam_msgs::msg::ReferencePosition> path_positions;
-    path_positions.reserve(path_history.array.size());
-    ReferencePosition ref_pos_temp;
-    ref_pos_temp.latitude.value = path_history.array[0].path_position.delta_latitude.value + latitude;
-    ref_pos_temp.longitude.value = path_history.array[0].path_position.delta_longitude.value + longitude;
-    ref_pos_temp.altitude.altitude_value.value = path_history.array[0].path_position.delta_altitude.value + altitude;
-    path_positions.push_back(ref_pos_temp);
-
-    size_t max_iteration = 39 < path_history.array.size()
-                               ? 39
-                               : path_history.array.size();  // limit hardcoded as 40 as in the ETSI standard
-
-    for (size_t i = 0; i < max_iteration; i++) {
-      ref_pos_temp.latitude.value =
-          path_history.array[i].path_position.delta_latitude.value + path_positions[i - 1].latitude.value;
-      ref_pos_temp.longitude.value =
-          path_history.array[i].path_position.delta_longitude.value + path_positions[i - 1].longitude.value;
-      ref_pos_temp.altitude.altitude_value.value = path_history.array[i].path_position.delta_altitude.value +
-                                                   path_positions[i - 1].altitude.altitude_value.value;
-      path_positions.push_back(ref_pos_temp);
-    }
-
-    std::vector<perception_msgs::msg::ObjectState> trajectory_past;
-
-    for (size_t i = 0; i < path_positions.size(); i++) {
-      geometry_msgs::msg::PointStamped point_stamped_utm_path_temp =
-          etsi_its_msgs::cdd_access::getUTMPosition(path_positions[i], zone, is_northp);
-      geometry_msgs::msg::PointStamped point_stamped_path_temp;
-
-      try {  // TODO: Not tested if the transformation at the end affects the trajectory past in the egodata
-        tf = tf_buffer_.lookupTransform("map", "utm_32N", tf2::TimePointZero);
-        tf2::doTransform(point_stamped_utm_path_temp, point_stamped_path_temp, tf);
-      } catch (const tf2::TransformException &ex) {
-        RCLCPP_ERROR_STREAM(rclcpp::get_logger("ad2etsi_converter_node"),
-                            "C->E: Could not transform map to utm_32N: " << ex.what());
-        return;
-      }
-
-      perception_msgs::msg::ObjectState state;
-      perception_msgs::object_access::initializeState(state, 1);  // model_id for EgoData
-      perception_msgs::object_access::setPosition(state, point_stamped_path_temp.point);
-      trajectory_past.push_back(state);
-    }
-
-    for (size_t i = 0; i < trajectory_past.size(); i++) {
-      ego_data.trajectory_past.push_back(trajectory_past[i]);
-    }
-
-    RCLCPP_INFO(rclcpp::get_logger("ad2etsi_converter_node"), "C->E: Trajectory Past done");
-  } else {
-    RCLCPP_INFO(rclcpp::get_logger("ad2etsi_converter_node"), "C->E: No past trajectory data for input CAM");
-  }
-
-  // Set Heading
-  double heading_val = etsi_its_cam_msgs::access::getHeading(cam);
-  RCLCPP_INFO_STREAM(rclcpp::get_logger("ad2etsi_converter_node"), "C->E: Heading in cam: " << heading_val);
-
-  perception_msgs::object_access::setYawInDeg(ego_data.state, 90 - heading_val);
-  RCLCPP_INFO_STREAM(rclcpp::get_logger("ad2etsi_converter_node"),
-                     "C->E: Heading in egodata: " << 90 - perception_msgs::object_access::getYawInDeg(ego_data.state));
-
-  RCLCPP_INFO(rclcpp::get_logger("ad2etsi_converter_node"), "C->E: Heading done");
-
-  // Set Velocity
-  double velocity_val = etsi_its_cam_msgs::access::getSpeed(cam);
-  RCLCPP_INFO_STREAM(rclcpp::get_logger("ad2etsi_converter_node"), "C->E: Velocity Magnitude cam: " << velocity_val);
-
-  /*     geometry_msgs::msg::Vector3 velocity;
-        double yaw = perception_msgs::object_access::getYaw(ego_data);
-        velocity.x = velocity_val * cos(yaw);
-        velocity.y = velocity_val * sin(yaw);
-        velocity.z = 0.0; */
-
-  perception_msgs::object_access::setVelLon(ego_data, velocity_val);
-  RCLCPP_INFO_STREAM(rclcpp::get_logger("ad2etsi_converter_node"),
-                     "C->E: Velocity X egodata: " << perception_msgs::object_access::getVelocity(ego_data).x);
-  RCLCPP_INFO_STREAM(rclcpp::get_logger("ad2etsi_converter_node"),
-                     "C->E: Velocity Y egodata: " << perception_msgs::object_access::getVelocity(ego_data).y);
-  RCLCPP_INFO_STREAM(rclcpp::get_logger("ad2etsi_converter_node"),
-                     "C->E: Velocity Z egodata: " << perception_msgs::object_access::getVelocity(ego_data).z);
-  RCLCPP_INFO_STREAM(
-      rclcpp::get_logger("ad2etsi_converter_node"),
-      "C->E: Velocity Magnitude egodata: " << perception_msgs::object_access::getVelocityMagnitude(ego_data));
-
-  RCLCPP_INFO(rclcpp::get_logger("ad2etsi_converter_node"), "C->E: Velocity done");
-
-  // Set Acceleration
-  double lon_accel = etsi_its_cam_msgs::access::getLongitudinalAcceleration(cam);
-  RCLCPP_INFO_STREAM(rclcpp::get_logger("ad2etsi_converter_node"), "C->E: Longitudinal Acc cam: " << lon_accel);
-  perception_msgs::object_access::setAccLon(ego_data, lon_accel);
-  RCLCPP_INFO_STREAM(rclcpp::get_logger("ad2etsi_converter_node"),
-                     "C->E: Longitudinal Acc egodata: " << perception_msgs::object_access::getAccLon(ego_data));
-  RCLCPP_INFO(rclcpp::get_logger("ad2etsi_converter_node"), "C->E: Long Acc done");
-
-  try {
-    double lat_accel = etsi_its_cam_msgs::access::getLateralAcceleration(cam);
-    RCLCPP_INFO_STREAM(rclcpp::get_logger("ad2etsi_converter_node"), "C->E: Lateral Acc: " << lat_accel);
-    perception_msgs::object_access::setAccLat(ego_data, lat_accel);
-    RCLCPP_INFO_STREAM(rclcpp::get_logger("ad2etsi_converter_node"),
-                       "C->E: Lateral Acc egodata: " << perception_msgs::object_access::getAccLat(ego_data));
-    RCLCPP_INFO(rclcpp::get_logger("ad2etsi_converter_node"), "C->E: Lat Acc done");
-  } catch (std::invalid_argument &e) {
-    RCLCPP_ERROR_STREAM(rclcpp::get_logger("ad2etsi_converter_node"),
-                        "C->E: Lateral Acceleration cannot be set: " << e.what());
-  }
-
-  // Set Yaw Rate
-  int16_t yaw_rate = cam.cam.cam_parameters.high_frequency_container.basic_vehicle_container_high_frequency.yaw_rate
-                         .yaw_rate_value.value;
-  RCLCPP_INFO_STREAM(rclcpp::get_logger("ad2etsi_converter_node"), "C->E: Yaw Rate cam: " << yaw_rate);
-  perception_msgs::object_access::setYawRate(ego_data, yaw_rate);
-  RCLCPP_INFO_STREAM(rclcpp::get_logger("ad2etsi_converter_node"),
-                     "C->E: Yaw Rate egodata: " << perception_msgs::object_access::getYawRate(ego_data));
-  RCLCPP_INFO(rclcpp::get_logger("ad2etsi_converter_node"), "C->E: Yaw Rate done");
-
-  // Set Length, Width (TODO: no length, width, height value for EgoData)
-  double length = etsi_its_cam_msgs::access::getVehicleLength(cam);
-  double width = etsi_its_cam_msgs::access::getVehicleWidth(cam);
-
-  RCLCPP_INFO_STREAM(rclcpp::get_logger("ad2etsi_converter_node"), "Length: " << length);
-  RCLCPP_INFO_STREAM(rclcpp::get_logger("ad2etsi_converter_node"), "Width: " << width);
-
-  ego_data.length = length;
-  ego_data.width = width;
-
-  RCLCPP_INFO(rclcpp::get_logger("ad2etsi_converter_node"), "Length and Width done");
-
-  // Set Exterior Lights (TODO: no info in cam)
-
-  // Set the other variables -> see basic, high and low frequency containers in the CAM message
-
-  perception_msgs::msg::EgoData tf_ego_data;
-
-  try {
-    tf = tf_buffer_.lookupTransform("map", "utm_32N", ego_data.header.stamp, rclcpp::Duration::from_seconds(0.01));
-    tf2::doTransform(ego_data, tf_ego_data, tf);
-  } catch (const tf2::TransformException &ex) {
-    RCLCPP_ERROR_STREAM(rclcpp::get_logger("ad2etsi_converter_node"),
-                        "C->E: Could not transform map to utm_32N: " << ex.what());
-    return;
-  }
-
-  ego_data = tf_ego_data;
-
-  RCLCPP_INFO(rclcpp::get_logger("ad2etsi_converter_node"), "C->E: Transformation done");
-}
+                    uint64_t now_in_seconds) {}
 
 void objectlist2cpm(const perception_msgs::msg::ObjectList &objectlist_raw,
                     etsi_its_cam_msgs::msg::CollectivePerceptionMessage &collective_perception_message,
@@ -743,146 +464,299 @@ void objectlist2cpm(const perception_msgs::msg::ObjectList &objectlist_raw,
   RCLCPP_INFO(rclcpp::get_logger("ad2etsi_converter_node"), "E->C: Delta Time done");
 
   // Set ReferencePosition
-  geometry_msgs::msg::Point point = perception_msgs::object_access::getPosition(state);
-  geometry_msgs::msg::PointStamped point_stamped;
-  point_stamped.point = point;
-  point_stamped.header = ego_data.header;
 
-  RCLCPP_INFO_STREAM(rclcpp::get_logger("ad2etsi_converter_node"),
-                     "E->C: X: " << perception_msgs::object_access::getX(state));
-  RCLCPP_INFO_STREAM(rclcpp::get_logger("ad2etsi_converter_node"),
-                     "E->C: Y: " << perception_msgs::object_access::getY(state));
-  RCLCPP_INFO_STREAM(rclcpp::get_logger("ad2etsi_converter_node"),
-                     "E->C: Z: " << perception_msgs::object_access::getZ(state));
+  // if perceived object is not empty
+  if (objectlist.objects.size() > 0) {
+    // if transformation from map to origin point exists
 
-  int zone = 32;
-  bool is_northp = true;
-  etsi_its_cam_msgs::access::setFromUTMPosition(cam, point_stamped, zone, is_northp);
+    perception_msgs::msg::Object object;
+    object = objectlist.objects[0];
+    perception_msgs::msg::ObjectState state = object.state;
 
-  RCLCPP_INFO_STREAM(rclcpp::get_logger("ad2etsi_converter_node"),
-                     "E->C: DG lat: " << etsi_its_cam_msgs::access::getLatitude(cam));
-  RCLCPP_INFO_STREAM(rclcpp::get_logger("ad2etsi_converter_node"),
-                     "E->C: DG long: " << etsi_its_cam_msgs::access::getLongitude(cam));
-  RCLCPP_INFO_STREAM(rclcpp::get_logger("ad2etsi_converter_node"),
-                     "E->C: DG alt: " << etsi_its_cam_msgs::access::getAltitude(cam));
+    // geometry_msgs::msg::Point point = perception_msgs::object_access::getPosition(state);
+    // geometry_msgs::msg::PointStamped point_stamped;
 
-  RCLCPP_INFO(rclcpp::get_logger("ad2etsi_converter_node"), "E->C: Reference Point done");
+    // point_stamped.point = point;
+    // point_stamped.header = objectlist.header;
+
+    // int zone = 32;
+    // bool is_northp = true;
+    // etsi_its_cam_msgs::access::setFromUTMPosition(cam, point_stamped, zone, is_northp);
+
+  } else {
+  }
 
   // set cpm_container ID
-  setContainerID(collective_perception_messages, 0);
+  setContainerID(collective_perception_message, 0);
 
   // Set number of perceived objects
-  setNumberPercievedObjects(collective_perception_messages, objectlist.objects.size());
+  setNumberPercievedObjects(collective_perception_message, objectlist.objects.size());
 
   // for loop for each object in objectlist to set the perceived objects
 
   for (size_t i = 0; i < objectlist.objects.size(); i++) {
     // Set ObjectID
     Identifier2B object_id = objectlist.objects[i].id;
-    setObjectID(collective_perception_messages, object_id, i);
+    setObjectID(collective_perception_messages, i, object_id);
 
-    // Set LongitudeOfObject
+    // Set Position of Object
     geometry_msgs::msg::Point point = perception_msgs::object_access::getPosition(objectlist.objects[i].state);
-    double longitude = point.x;
-    setLongitudeOfObject(collective_perception_messages, longitude, i);
+    setPositionOfObject(collective_perception_messages, i, point);
 
-    // Set LatitudeOfObject
-    double latitude = point.y;
-    setLatitudeOfObject(collective_perception_messages, latitude, i);
+    // Set Velocity of Object
+    geometry_msgs::msg::Vector3 velocity = perception_msgs::object_access::getVelocity(objectlist.objects[i].state);
+    setVelocityOfObject(collective_perception_messages, i, velocity);
 
-    // Set AltitudeOfObject
-    double altitude = point.z;
-    setAltitudeOfObject(collective_perception_messages, altitude, i);
+    // Set Acceleration of Object
+    geometry_msgs::msg::Vector3 acceleration =
+        perception_msgs::object_access::getAcceleration(objectlist.objects[i].state);
+    setAccelerationOfObject(collective_perception_messages, i, acceleration);
+
+    // Set Yaw of Object
+    double yaw = perception_msgs::object_access::getYaw(objectlist.objects[i].state);
+    setAngularVelocityZOfObject(collective_perception_messages, i, yaw);
+
+    // Set Dimensions of Object
+    // Set Width of Object
+    double width = perception_msgs::object_access::getWidth(objectlist.objects[i].state);
+    setWidthOfObject(collective_perception_messages, i, width);
+
+    // Set Length of Object
+    double length = perception_msgs::object_access::getLength(objectlist.objects[i].state);
+    setLengthOfObject(collective_perception_messages, i, length);
+
+    //set Height of Object
+    double height = perception_msgs::object_access::getHeight(objectlist.objects[i].state);
+    setHeightOfObject(collective_perception_messages, i, height);
   }
 }
 
+// /**
+//    * @brief Get the Latitude value of CollectivePerceptionMessage
+//    *
+//    * @param collective_perception_message CollectivePerceptionMessage to get the Latitude value from
+//    * @return Latitude value in degree as decimal number in WGS84
+//    */
+// inline double getLatitude(const CollectivePerceptionMessage &collective_perception_message) {
+//   return cdd::getLatitude(
+//       collective_perception_message.payload.cam_parameters.management_container.reference_position.latitude);
+// }
+
+// /**
+//    * @brief Get the Longitude value of CollectivePerceptionMessage
+//    *
+//    * @param collective_perception_message CollectivePerceptionMessage to get the Longitude value from
+//    * @return Longitude value in degree as decimal number in WGS84
+//    */
+// inline double getLongitude(const CollectivePerceptionMessage &collective_perception_message) {
+//   return cdd::getLongitude(
+//       collective_perception_message.payload.cam_parameters.management_container.reference_position.longitude);
+// }
+
+// /**
+//    * @brief Get the Altitude value of CollectivePerceptionMessage
+//    *
+//    * @param collective_perception_message CollectivePerceptionMessage to get the Altitude value from
+//    * @return Altitude value in degree as decimal number in WGS84
+//    */
+// inline double getAltitude(const CollectivePerceptionMessage &collective_perception_message) {
+//   return cdd::getAltitude(
+//       collective_perception_message.payload.cam_parameters.management_container.reference_position.altitude);
+// }
+
+// /**
+//    * @brief Get the ReferenceTime
+//    *
+//    * @param collective_perception_message CollectivePerceptionMessage to get the ReferenceTime from
+//    * @return ReferenceTime the ReferenceTime
+//    */
+// inline GenerationDeltaTime getReferenceTime(const CollectivePerceptionMessage &collective_perception_message) {
+//   return collective_perception_message.payload.cam_parameters.management_container.reference_time;
+// }
+
+// /**
+//    * @brief Get the NumberPercievedObjects
+//    *
+//    * @param collective_perception_message CollectivePerceptionMessage to get the NumberPercievedObjects from
+//    * @return NumberPercievedObjects the NumberPercievedObjects
+//    */
+// inline GenerationDeltaTime getNumberPercievedObjects(const CollectivePerceptionMessage &collective_perception_message) {
+//   return collective_perception_message.payload.cam_parameters.cpm_container.container_data.perceived_object_container
+//       .number_of_perceived_objects;
+// }
+
+// /**
+//    * @brief Get the PerceivedObjetcs
+//    *
+//    * @param collective_perception_message PerceivedObjetcs to get the PerceivedObjetcs from
+//    * @return PerceivedObjetcs the PerceivedObjetcs
+//    */
+// inline GenerationDeltaTime getPerceivedObjetcs(const CollectivePerceptionMessage &collective_perception_message) {
+//   return collective_perception_message.payload.cam_parameters.cpm_container.container_data.perceived_object_container
+//       .perceived_objects;
+// }
+
+// /**
+//    * @brief Get the ObjectID
+//    *
+//    * @param collective_perception_message ObjectID to get the ObjectID from
+//    * @return ObjectID the ObjectID
+//    */
+// inline Identifier2B getObjectID(const CollectivePerceptionMessage &collective_perception_message, size_t i) {
+//   return collective_perception_message.payload.cam_parameters.cpm_container.container_data.perceived_object_container
+//       .perceived_objects[i]
+//       .object_id;
+// }
+
+// /**
+//    * @brief Get the LongitudeOfObject
+//    *
+//    * @param collective_perception_message LongitudeOfObject to get the LongitudeOfObject from
+//    * @return LongitudeOfObject the LongitudeOfObject
+//    */
+// inline Identifier2B getLongitudeOfObject(const CollectivePerceptionMessage &collective_perception_message, size_t i) {
+//   return collective_perception_message.payload.cam_parameters.cpm_container.container_data.perceived_object_container
+//       .perceived_objects[i]
+//       .position.x_coordinate.value;
+// }
+
 /**
-   * @brief Get the Latitude value of CollectivePerceptionMessage
+   * @brief Set the number of perceived objects
    *
-   * @param collective_perception_message CollectivePerceptionMessage to get the Latitude value from
-   * @return Latitude value in degree as decimal number in WGS84
+   * @param collective_perception_message CollectivePerceptionMessage to set the number of perceived objects
    */
-inline double getLatitude(const CollectivePerceptionMessage &collective_perception_message) {
-  return cdd::getLatitude(
-      collective_perception_message.payload.cam_parameters.management_container.reference_position.latitude);
+inline void setNumberPercievedObjects(const CollectivePerceptionMessage &collective_perception_message, uint8 number) {
+  collective_perception_message.payload.cpm_containers.container_data.perceived_object_container
+      .number_of_perceived_objects.value = number;
 }
 
 /**
-   * @brief Get the Longitude value of CollectivePerceptionMessage
+   * @brief Set the ContainerID of the cpm_container
    *
-   * @param collective_perception_message CollectivePerceptionMessage to get the Longitude value from
-   * @return Longitude value in degree as decimal number in WGS84
+   * @param collective_perception_message CollectivePerceptionMessage to set the ContainerID
    */
-inline double getLongitude(const CollectivePerceptionMessage &collective_perception_message) {
-  return cdd::getLongitude(
-      collective_perception_message.payload.cam_parameters.management_container.reference_position.longitude);
+inline void setContainerID(const CollectivePerceptionMessage &collective_perception_message, uint8 value) {
+  collective_perception_message.payload.cpm_containers.choice.value = value;
 }
 
 /**
-   * @brief Get the Altitude value of CollectivePerceptionMessage
+   * @brief Set the ObjectID
    *
-   * @param collective_perception_message CollectivePerceptionMessage to get the Altitude value from
-   * @return Altitude value in degree as decimal number in WGS84
+   * @param collective_perception_message CollectivePerceptionMessage to set the ObjectID
    */
-inline double getAltitude(const CollectivePerceptionMessage &collective_perception_message) {
-  return cdd::getAltitude(
-      collective_perception_message.payload.cam_parameters.management_container.reference_position.altitude);
+inline void setObjectID(const CollectivePerceptionMessage &collective_perception_message, uint8 number_of_object,
+                        uint8 value) {
+  collective_perception_message.payload.cpm_containers.container_data.perceived_object_container.perceived_objects
+      .array[number_of_object]
+      .object_id.value = value;
 }
 
 /**
-   * @brief Get the ReferenceTime
+   * @brief Set the Position of the Object
    *
-   * @param collective_perception_message CollectivePerceptionMessage to get the ReferenceTime from
-   * @return ReferenceTime the ReferenceTime
+   * @param collective_perception_message CollectivePerceptionMessage to set the Position of the Object
    */
-inline GenerationDeltaTime getReferenceTime(const CollectivePerceptionMessage &collective_perception_message) {
-  return collective_perception_message.payload.cam_parameters.management_container.reference_time;
+inline void setPositionOfObject(const CollectivePerceptionMessage &collective_perception_message,
+                                uint8 number_of_object, geometry_msgs::msg::Point point) {
+  collective_perception_message.payload.cpm_containers.container_data.perceived_object_container.perceived_objects
+      .array[number_of_object]
+      .position.x_coordinate.value.value = point.x;
+
+  collective_perception_message.payload.cpm_containers.container_data.perceived_object_container.perceived_objects
+      .array[number_of_object]
+      .position.y_coordinate.value.value = point.y;
+
+  collective_perception_message.payload.cpm_containers.container_data.perceived_object_container.perceived_objects
+      .array[number_of_object]
+      .position.z_coordinate.value.value = point.z;
 }
 
 /**
-   * @brief Get the NumberPercievedObjects
+   * @brief Set the Velocity of the Object
    *
-   * @param collective_perception_message CollectivePerceptionMessage to get the NumberPercievedObjects from
-   * @return NumberPercievedObjects the NumberPercievedObjects
+   * @param collective_perception_message CollectivePerceptionMessage to set the Velocity of the Object
    */
-inline GenerationDeltaTime getNumberPercievedObjects(const CollectivePerceptionMessage &collective_perception_message) {
-  return collective_perception_message.payload.cam_parameters.cpm_container.container_data.perceived_object_container
-      .number_of_perceived_objects;
+inline void setVelocityOfObject(const CollectivePerceptionMessage &collective_perception_message,
+                                uint8 number_of_object, geometry_msgs::msg::Vector3 velocity) {
+  collective_perception_message.payload.cpm_containers.container_data.perceived_object_container.perceived_objects
+      .array[number_of_object]
+      .velocity.cartesian_velocity.x_velocity.value.value = velocity.x;
+
+  collective_perception_message.payload.cpm_containers.container_data.perceived_object_container.perceived_objects
+      .array[number_of_object]
+      .velocity.cartesian_velocity.y_velocity.value.value = velocity.y;
+
+  collective_perception_message.payload.cpm_containers.container_data.perceived_object_container.perceived_objects
+      .array[number_of_object]
+      .velocity.cartesian_velocity.z_velocity.value.value = velocity.z;
 }
 
 /**
-   * @brief Get the PerceivedObjetcs
+   * @brief Set the Acceleration of the Object
    *
-   * @param collective_perception_message PerceivedObjetcs to get the PerceivedObjetcs from
-   * @return PerceivedObjetcs the PerceivedObjetcs
+   * @param collective_perception_message CollectivePerceptionMessage to set the Acceleration of the Object
    */
-inline GenerationDeltaTime getPerceivedObjetcs(const CollectivePerceptionMessage &collective_perception_message) {
-  return collective_perception_message.payload.cam_parameters.cpm_container.container_data.perceived_object_container
-      .perceived_objects;
+inline void setAccelerationOfObject(const CollectivePerceptionMessage &collective_perception_message,
+                                    uint8 number_of_object, geometry_msgs::msg::Vector3 acceleration) {
+  collective_perception_message.payload.cpm_containers.container_data.perceived_object_container.perceived_objects
+      .array[number_of_object]
+      .acceleration.cartesian_acceleration.x_acceleration.value.value = acceleration.x;
+
+  collective_perception_message.payload.cpm_containers.container_data.perceived_object_container.perceived_objects
+      .array[number_of_object]
+      .acceleration.cartesian_acceleration.y_acceleration.value.value = acceleration.y;
+
+  collective_perception_message.payload.cpm_containers.container_data.perceived_object_container.perceived_objects
+      .array[number_of_object]
+      .acceleration.cartesian_acceleration.z_acceleration.value.value = acceleration.z;
 }
 
 /**
-   * @brief Get the ObjectID
+   * @brief Set the Angular Velocity Z of the Object
    *
-   * @param collective_perception_message ObjectID to get the ObjectID from
-   * @return ObjectID the ObjectID
+   * @param collective_perception_message CollectivePerceptionMessage to set the Angular Velocity Z of the Object
    */
-inline Identifier2B getObjectID(const CollectivePerceptionMessage &collective_perception_message, size_t i) {
-  return collective_perception_message.payload.cam_parameters.cpm_container.container_data.perceived_object_container
-      .perceived_objects[i]
-      .object_id;
+inline void setAngularVelocityZOfObject(const CollectivePerceptionMessage &collective_perception_message,
+                                        uint8 number_of_object, double angular_velocity_z) {
+  collective_perception_message.payload.cpm_containers.container_data.perceived_object_container.perceived_objects
+      .array[number_of_object]
+      .z_angular_velocity.value.value = angular_velocity_z;
 }
 
 /**
-   * @brief Get the LongitudeOfObject
+   * @brief Set the Width of the Object
    *
-   * @param collective_perception_message LongitudeOfObject to get the LongitudeOfObject from
-   * @return LongitudeOfObject the LongitudeOfObject
+   * @param collective_perception_message CollectivePerceptionMessage to set the Width of the Object
    */
-inline Identifier2B getLongitudeOfObject(const CollectivePerceptionMessage &collective_perception_message, size_t i) {
-  return collective_perception_message.payload.cam_parameters.cpm_container.container_data.perceived_object_container
-      .perceived_objects[i]
-      .position.x_coordinate.value;
+inline void setWidthOfObject(const CollectivePerceptionMessage &collective_perception_message, uint8 number_of_object,
+                             double width) {
+  collective_perception_message.payload.cpm_containers.container_data.perceived_object_container.perceived_objects
+      .array[number_of_object]
+      .object_dimension_x.value.value = width;
+}
+
+/**
+   * @brief Set the Length of the Object
+   *
+   * @param collective_perception_message CollectivePerceptionMessage to set the Length of the Object
+   */
+inline void setLengthOfObject(const CollectivePerceptionMessage &collective_perception_message, uint8 number_of_object,
+                              double length) {
+  collective_perception_message.payload.cpm_containers.container_data.perceived_object_container.perceived_objects
+      .array[number_of_object]
+      .object_dimension_y.value.value = length;
+}
+
+/**
+   * @brief Set the Height of the Object
+   *
+   * @param collective_perception_message CollectivePerceptionMessage to set the Height of the Object
+   */
+inline void setHeightOfObject(const CollectivePerceptionMessage &collective_perception_message, uint8 number_of_object,
+                              double height) {
+  collective_perception_message.payload.cpm_containers.container_data.perceived_object_container.perceived_objects
+      .array[number_of_object]
+      .object_dimension_z.value.value = height;
 }
 
 }  // namespace ad2etsi

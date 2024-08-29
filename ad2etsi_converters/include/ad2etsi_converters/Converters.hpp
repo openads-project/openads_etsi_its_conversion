@@ -19,6 +19,16 @@ void cam2egodata(const etsi_its_cam_msgs::msg::CAM &cam, perception_msgs::msg::E
 void egodata2cam(const perception_msgs::msg::EgoData &ego_data, etsi_its_cam_msgs::msg::CAM &cam,
                  tf2_ros::Buffer &tf_buffer_, int zone = 32, bool is_northp = true);
 
+void cpm2objectlist(const etsi_its_cpm_ts_msgs::msg::CollectivePerceptionMessages &collective_perception_message,
+                    perception_msgs::msg::ObjectList &object_list, uint64_t now_in_seconds, int zone = 32,
+                    bool is_northp = true);
+void objectlist2cpm(const perception_msgs::msg::ObjectList &object_list,
+                    etsi_its_cpm_ts_msgs::msg::CollectivePerceptionMessages &collective_perception_message,
+                    tf2_ros::Buffer &tf_buffer_, int zone = 32, bool is_northp = true);
+
+setObjectID(const etsi_its_cpm_ts_msgs::msg::CollectivePerceptionMessage &collective_perception_message, int i,
+            int object_id);
+
 using st = etsi_its_cam_msgs::msg::StationType;
 using oc = perception_msgs::msg::ObjectClassification;
 
