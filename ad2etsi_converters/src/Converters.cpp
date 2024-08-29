@@ -703,8 +703,8 @@ void cpm2objectlist(const etsi_its_cpm_msgs::msg::CollectivePerceptionMessage &c
   RCLCPP_INFO(rclcpp::get_logger("ad2etsi_converter_node"), "C->E: Transformation done");
 }
 
-void objectlist2cpm(const perception_msgs::msg::ObjectList &objectlist,
-                    etsi_its_cam_msgs::msg::CollectivePerceptionMessage &CollectivePerceptionMessage,
+void objectlist2cpm(const perception_msgs::msg::ObjectList &objectlist_raw,
+                    etsi_its_cam_msgs::msg::CollectivePerceptionMessage &collective_perception_message,
                     tf2_ros::Buffer &tf_buffer_) {
   RCLCPP_INFO(rclcpp::get_logger("ad2etsi_converter_node"), "CONVERTING Object list TO CPM");
 
@@ -712,11 +712,14 @@ void objectlist2cpm(const perception_msgs::msg::ObjectList &objectlist,
   perception_msgs::msg::ObjectList objectlist;
 
   try {  // Map to UTM for the entire ego data
-    tf = tf_buffer_.lookupTransform("utm_32N", "map", ego_data_raw.header.stamp, rclcpp::Duration::from_seconds(0.01));
-    tf2::doTransform(ego_data_raw, ego_data, tf);
+    tf =
+        tf_buffer_.lookupTransform("utm_32N", "map", objectlist_raw.header.stamp, rclcpp::Duration::from_seconds(0.01));
+    tf2::doTransform(objectlist_raw, objectlist, tf);
   } catch (const tf2::TransformException &ex) {
     RCLCPP_ERROR_STREAM(rclcpp::get_logger("ad2etsi_converter_node"),
-                        "E->C: Could not transform map to utm_32N: " << ex.what());
+                        "O->CPM: Could not transform map to utm_32N: " << ex.what());
+    // set to 0 0 0 if transformation fails
+
     return;
   }
 
@@ -738,12 +741,6 @@ void objectlist2cpm(const perception_msgs::msg::ObjectList &objectlist,
   RCLCPP_INFO_STREAM(rclcpp::get_logger("ad2etsi_converter_node"),
                      "E->C: Generation Delta Time: " << cam.cam.generation_delta_time.value);
   RCLCPP_INFO(rclcpp::get_logger("ad2etsi_converter_node"), "E->C: Delta Time done");
-
-  // Basic Container
-  // Set StationType
-  uint8_t station_type = perception_msgs::object_access::getClassWithHighestProbability(state).type;
-  etsi_its_cam_msgs::access::setStationType(cam, station_type);
-  RCLCPP_INFO(rclcpp::get_logger("ad2etsi_converter_node"), "E->C: Station Type done");
 
   // Set ReferencePosition
   geometry_msgs::msg::Point point = perception_msgs::object_access::getPosition(state);
@@ -771,169 +768,32 @@ void objectlist2cpm(const perception_msgs::msg::ObjectList &objectlist,
 
   RCLCPP_INFO(rclcpp::get_logger("ad2etsi_converter_node"), "E->C: Reference Point done");
 
-  // High Frequency Container -> heading, speed, driveDirection, vehicleLength etc.
-  int choice_hfc = 0;  // TODO: Hardcoded as basic vehicle
-  switch (choice_hfc) {
-    case 0:  // Basic Vehicle
-    {
-      // Set Heading
-      // convert and crop heading to etsi range [0,360]
-      double heading_val = 90 - perception_msgs::object_access::getYawInDeg(state);
-      if (heading_val > 360) heading_val -= 360;
-      if (heading_val < 0) heading_val += 360;
+  // set cpm_container ID
+  setContainerID(collective_perception_messages, 0);
 
-      RCLCPP_INFO_STREAM(rclcpp::get_logger("ad2etsi_converter_node"),
-                         "E->C: Heading egodata: " << 90 - perception_msgs::object_access::getYawInDeg(state));
+  // Set number of perceived objects
+  setNumberPercievedObjects(collective_perception_messages, objectlist.objects.size());
 
-      etsi_its_cam_msgs::access::setHeading(cam, heading_val);
+  // for loop for each object in objectlist to set the perceived objects
 
-      RCLCPP_INFO_STREAM(rclcpp::get_logger("ad2etsi_converter_node"),
-                         "E->C: Heading cam: " << etsi_its_cam_msgs::access::getHeading(cam));
-      RCLCPP_INFO(rclcpp::get_logger("ad2etsi_converter_node"), "E->C: Heading done");
+  for (size_t i = 0; i < objectlist.objects.size(); i++) {
+    // Set ObjectID
+    Identifier2B object_id = objectlist.objects[i].id;
+    setObjectID(collective_perception_messages, object_id, i);
 
-      // Set Speed
-      double speed_val = perception_msgs::object_access::getVelocityMagnitude(state);
-      RCLCPP_INFO_STREAM(rclcpp::get_logger("ad2etsi_converter_node"), "E->C: Speed egodata: " << speed_val);
-      etsi_its_cam_msgs::access::setSpeed(cam, speed_val);
+    // Set LongitudeOfObject
+    geometry_msgs::msg::Point point = perception_msgs::object_access::getPosition(objectlist.objects[i].state);
+    double longitude = point.x;
+    setLongitudeOfObject(collective_perception_messages, longitude, i);
 
-      RCLCPP_INFO_STREAM(rclcpp::get_logger("ad2etsi_converter_node"),
-                         "E->C: Speed cam: " << etsi_its_cam_msgs::access::getSpeed(cam));
-      RCLCPP_INFO(rclcpp::get_logger("ad2etsi_converter_node"), "E->C: Speed done");
+    // Set LatitudeOfObject
+    double latitude = point.y;
+    setLatitudeOfObject(collective_perception_messages, latitude, i);
 
-      // Set Drive Direction TODO
-
-      // Set VehicleDimensions
-
-      // TODO: getters for dimensions of ego_data does not work at the moment
-      // double vehicle_length = perception_msgs::object_access::getLength(state);
-      // double vehicle_width = perception_msgs::object_access::getWidth(state);
-
-      double vehicle_length = ego_data.length;
-      double vehicle_width = ego_data.width;
-      etsi_its_cam_msgs::access::setVehicleDimensions(cam, vehicle_length, vehicle_width);
-
-      RCLCPP_INFO_STREAM(rclcpp::get_logger("ad2etsi_converter_node"),
-                         "E->C: Vehicle Length: " << etsi_its_cam_msgs::access::getVehicleLength(cam));
-      RCLCPP_INFO_STREAM(rclcpp::get_logger("ad2etsi_converter_node"),
-                         "E->C: Vehicle Width: " << etsi_its_cam_msgs::access::getVehicleWidth(cam));
-      RCLCPP_INFO(rclcpp::get_logger("ad2etsi_converter_node"), "E->C: Vehicle Dims done");
-
-      // Set LongitudinalAcceleration and LateralAcceleration
-      double lon_accel = perception_msgs::object_access::getAccLon(state);
-      etsi_its_cam_msgs::access::setLongitudinalAcceleration(cam, lon_accel);
-
-      RCLCPP_INFO_STREAM(rclcpp::get_logger("ad2etsi_converter_node"),
-                         "E->C: Longitudinal Acc: " << etsi_its_cam_msgs::access::getLongitudinalAcceleration(cam));
-      RCLCPP_INFO(rclcpp::get_logger("ad2etsi_converter_node"), "E->C: Long Acc done");
-
-      // Set Curvature TODO
-
-      // Set Curvature Calculation Mode TODO
-
-      // Set Yaw Rate TODO
-
-      // Set Acceleration Control (optional) TODO
-
-      // Set Lane Position (optional) TODO
-
-      // Set Steering Wheel Angle (optional) TODO
-
-      // Set Lateral Acceleration (optional) TODO von oben
-      bool is_present_lat_acc = true;  // TODO: hardcoded as true
-      if (is_present_lat_acc) {
-        double lat_accel = perception_msgs::object_access::getAccLat(state);
-        etsi_its_cam_msgs::access::setLateralAcceleration(cam, lat_accel);
-        RCLCPP_INFO_STREAM(rclcpp::get_logger("ad2etsi_converter_node"),
-                           "E->C: Lateral Acc: " << etsi_its_cam_msgs::access::getLateralAcceleration(cam));
-        RCLCPP_INFO(rclcpp::get_logger("ad2etsi_converter_node"), "E->C: Lat Acc done");
-      }
-      // Set Vertical Acceleration (optional) TODO
-
-      // Set Performance Class (optional) TODO
-
-      // Set CEN DSRC Tolling Zone (optional) TODO
-
-      break;
-    }
-    case 1:  // RSU Vehicle
-      RCLCPP_INFO(rclcpp::get_logger("ad2etsi_converter_node"), "E->C: Vehicle is a RSU!");
-      break;
+    // Set AltitudeOfObject
+    double altitude = point.z;
+    setAltitudeOfObject(collective_perception_messages, altitude, i);
   }
-
-  // Low Frequency Container (optional): vehicleRole, exteriorLights, pathHistory
-
-  // Set Vehicle Role TODO
-
-  // Set ExteriorLights
-
-  try {
-    std::vector<bool> exterior_lights = {false, false, false, false,
-                                         false, false, false, false};  // TODO: Get from ego_data
-    etsi_its_cam_msgs::access::setExteriorLights(cam, exterior_lights);
-    RCLCPP_INFO(rclcpp::get_logger("ad2etsi_converter_node"), "E->C: Exterior Lights done");
-  } catch (std::invalid_argument &e) {
-    RCLCPP_ERROR_STREAM(rclcpp::get_logger("ad2etsi_converter_node"),
-                        "E->C: Exterior Lights cannot be set: " << e.what());
-  }
-
-  // Set PathHistory
-  RCLCPP_INFO_STREAM(rclcpp::get_logger("ad2etsi_converter_node"),
-                     "E->C: Trajectory Past size: " << ego_data.trajectory_past.size());
-  if (ego_data.trajectory_past.size() > 0) {
-    std::vector<ReferencePosition> past_reference_points;
-    // PathHistory path_history;
-    size_t max_iteration = 40 < ego_data.trajectory_past.size()
-                               ? 40
-                               : ego_data.trajectory_past.size();  // limit hardcoded as 40 as in the ETSI standard
-    for (size_t i = 0; i < max_iteration; i++) {
-      geometry_msgs::msg::PointStamped point_stamped;
-      point_stamped.point = perception_msgs::object_access::getPosition(ego_data.trajectory_past[i]);
-      point_stamped.header = ego_data.trajectory_past[i].header;
-
-      geometry_msgs::msg::PointStamped point_stamped_utm;
-      try {
-        tf = tf_buffer_.lookupTransform("utm_32N", "map", tf2::TimePointZero);
-        tf2::doTransform(point_stamped, point_stamped_utm, tf);
-      } catch (const tf2::TransformException &ex) {
-        RCLCPP_ERROR_STREAM(rclcpp::get_logger("ad2etsi_converter_node"),
-                            "E->C: Could not transform map to utm_32N: " << ex.what());
-        return;
-      }
-      ReferencePosition ref_pos_temp;
-      etsi_its_msgs::cdd_access::setFromUTMPosition(ref_pos_temp, point_stamped_utm, zone, is_northp);
-      past_reference_points.push_back(ref_pos_temp);
-    }
-
-    std::vector<PathPoint> path_points_array;
-    path_points_array.reserve(past_reference_points.size());
-    path_points_array[0].path_position.delta_latitude.value =
-        etsi_its_cam_msgs::access::getLatitude(cam) - past_reference_points[0].latitude.value;
-    path_points_array[0].path_position.delta_longitude.value =
-        etsi_its_cam_msgs::access::getLongitude(cam) - past_reference_points[0].longitude.value;
-    path_points_array[0].path_position.delta_altitude.value =
-        etsi_its_cam_msgs::access::getAltitude(cam) - past_reference_points[0].altitude.altitude_value.value;
-
-    for (size_t i = 1; i < past_reference_points.size(); i++) {
-      path_points_array[i].path_position.delta_latitude.value =
-          past_reference_points[i - 1].latitude.value - past_reference_points[i].latitude.value;
-      path_points_array[i].path_position.delta_longitude.value =
-          past_reference_points[i - 1].longitude.value - past_reference_points[i].longitude.value;
-      path_points_array[i].path_position.delta_altitude.value =
-          past_reference_points[i - 1].altitude.altitude_value.value -
-          past_reference_points[i].altitude.altitude_value.value;
-    }
-
-    for (size_t i = 0; i < path_points_array.size(); i++) {
-      cam.cam.cam_parameters.low_frequency_container.basic_vehicle_container_low_frequency.path_history.array[i] =
-          path_points_array[i];
-    }
-  } else {
-    RCLCPP_INFO(rclcpp::get_logger("ad2etsi_converter_node"), "E->C: No past trajectory data for input EgoData");
-  }
-
-  RCLCPP_INFO(rclcpp::get_logger("ad2etsi_converter_node"), "E->C: Path History done");
-
-  // Special Container -> first of all: vehicle role? TODO
 }
 
 /**
