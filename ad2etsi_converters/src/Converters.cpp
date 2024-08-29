@@ -444,7 +444,6 @@ void objectlist2cpm(const perception_msgs::msg::ObjectList &objectlist_raw,
   //   return;
   // }
 
-  
   // if perceived object is not empty
   if (objectlist.objects.size() > 0) {
     // if transformation from map to origin point exists
@@ -471,50 +470,54 @@ void objectlist2cpm(const perception_msgs::msg::ObjectList &objectlist_raw,
   RCLCPP_INFO(rclcpp::get_logger("ad2etsi_converter_node"), "2");
 
   // set cpm_container ID
-  setContainerID(collective_perception_message, 0);
+  const uint8_t container_id = 0;
+  // ad2etsi::setContainerID(collective_perception_message, container_id);
   RCLCPP_DEBUG_STREAM(rclcpp::get_logger("ad2etsi_converter_node"), "CPM->O: Container ID: ");
 
   RCLCPP_INFO(rclcpp::get_logger("ad2etsi_converter_node"), "3");
 
   // Set number of perceived objects
-  setNumberOfPerceivedObjects(collective_perception_message, objectlist.objects.size());
+  uint8_t number_of_perceived_objects = objectlist.objects.size();
+  setNumberOfPerceivedObjects(collective_perception_message, number_of_perceived_objects);
+
+  RCLCPP_INFO(rclcpp::get_logger("ad2etsi_converter_node"), "4");
 
   // for loop for each object in objectlist to set the perceived objects
 
   for (size_t i = 0; i < objectlist.objects.size(); i++) {
     // Set ObjectID
     int object_id = objectlist.objects[i].id;
-    setObjectID(collective_perception_message, i, object_id);
+    ad2etsi::setObjectID(collective_perception_message, i, object_id);
 
     // Set Position of Object
     geometry_msgs::msg::Point point = perception_msgs::object_access::getPosition(objectlist.objects[i].state);
-    setPositionOfObject(collective_perception_message, i, point);
+    ad2etsi::setPositionOfObject(collective_perception_message, i, point);
 
     // Set Velocity of Object
     geometry_msgs::msg::Vector3 velocity = perception_msgs::object_access::getVelocity(objectlist.objects[i].state);
-    setVelocityOfObject(collective_perception_message, i, velocity);
+    ad2etsi::setVelocityOfObject(collective_perception_message, i, velocity);
 
     // Set Acceleration of Object
     geometry_msgs::msg::Vector3 acceleration =
         perception_msgs::object_access::getAcceleration(objectlist.objects[i].state);
-    setAccelerationOfObject(collective_perception_message, i, acceleration);
+    ad2etsi::setAccelerationOfObject(collective_perception_message, i, acceleration);
 
     // Set Yaw of Object
     double yaw = perception_msgs::object_access::getYaw(objectlist.objects[i].state);
-    setAngularVelocityZOfObject(collective_perception_message, i, yaw);
+    ad2etsi::setAngularVelocityZOfObject(collective_perception_message, i, yaw);
 
     // Set Dimensions of Object
     // Set Width of Object
     double width = perception_msgs::object_access::getWidth(objectlist.objects[i].state);
-    setWidthOfObject(collective_perception_message, i, width);
+    ad2etsi::setWidthOfObject(collective_perception_message, i, width);
 
     // Set Length of Object
     double length = perception_msgs::object_access::getLength(objectlist.objects[i].state);
-    setLengthOfObject(collective_perception_message, i, length);
+    ad2etsi::setLengthOfObject(collective_perception_message, i, length);
 
     //set Height of Object
     double height = perception_msgs::object_access::getHeight(objectlist.objects[i].state);
-    setHeightOfObject(collective_perception_message, i, height);
+    ad2etsi::setHeightOfObject(collective_perception_message, i, height);
   }
 }
 
@@ -612,8 +615,23 @@ void objectlist2cpm(const perception_msgs::msg::ObjectList &objectlist_raw,
    *
    * @param collective_perception_message CollectivePerceptionMessage to set the number of perceived objects
    */
-inline void setNumberPercievedObjects(
-    etsi_its_cpm_ts_msgs::msg::CollectivePerceptionMessage &collective_perception_message, int number) {
+// void setNumberOfPerceivedObjects(etsi_its_cpm_ts_msgs::msg::CollectivePerceptionMessage &collective_perception_message,
+//                                  uint8_t number) {
+//   std::vector<etsi_its_cpm_ts_msgs::msg::WrappedCpmContainer> array;
+//   collective_perception_message.payload.cpm_containers.value.array[0]
+//       .container_data.perceived_object_container.number_of_perceived_objects.value = number;
+// }
+
+void setNumberOfPerceivedObjects(etsi_its_cpm_ts_msgs::msg::CollectivePerceptionMessage &collective_perception_message,
+                                 uint8_t number) {
+  // Ensure the array has at least one element.
+  if (collective_perception_message.payload.cpm_containers.value.array.size() == 0) {
+    // Assuming `WrappedCpmContainer` has a default constructor.
+    etsi_its_cpm_ts_msgs::msg::WrappedCpmContainer newContainer;
+    collective_perception_message.payload.cpm_containers.value.array.push_back(newContainer);
+  }
+
+  // Now it's safe to access the first element.
   collective_perception_message.payload.cpm_containers.value.array[0]
       .container_data.perceived_object_container.number_of_perceived_objects.value = number;
 }
@@ -624,8 +642,8 @@ inline void setNumberPercievedObjects(
    * @param collective_perception_message CollectivePerceptionMessage to set the ContainerID
    */
 void setContainerID(etsi_its_cpm_ts_msgs::msg::CollectivePerceptionMessage &collective_perception_message,
-                           int value) {
-  collective_perception_message.payload.cpm_containers.value.array[0].container_id.value = value;
+                    const uint8_t container_id) {
+  collective_perception_message.payload.cpm_containers.value.array[0].container_id.value = container_id;
 }
 
 /**

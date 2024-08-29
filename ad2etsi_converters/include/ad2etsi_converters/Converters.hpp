@@ -4,11 +4,15 @@
 #include <tf2_ros/transform_listener.h>
 #include <etsi_its_cam_msgs/msg/cam.hpp>
 #include <etsi_its_cpm_ts_msgs/msg/collective_perception_message.hpp>
+#include <etsi_its_cpm_ts_msgs/msg/wrapped_cpm_container.hpp>
 #include <perception_msgs/msg/ego_data.hpp>
 #include <perception_msgs/msg/object_list.hpp>
 #include <tf2_perception_msgs/tf2_perception_msgs.hpp>
+#include <vector>
 
 namespace ad2etsi {
+
+std::vector<etsi_its_cpm_ts_msgs::msg::WrappedCpmContainer> array;
 
 // Convert cam to egoData, which will be in utm_32N or another UTM zone specified by parameters
 void cam2egodata(const etsi_its_cam_msgs::msg::CAM &cam, perception_msgs::msg::EgoData &ego_data,
@@ -32,10 +36,10 @@ void setObjectID(etsi_its_cpm_ts_msgs::msg::CollectivePerceptionMessage &collect
                  int object_id);
 
 void setContainerID(etsi_its_cpm_ts_msgs::msg::CollectivePerceptionMessage &collective_perception_message,
-                    int container_id);
+                    const uint8_t container_id);
 
 void setNumberOfPerceivedObjects(etsi_its_cpm_ts_msgs::msg::CollectivePerceptionMessage &collective_perception_message,
-                                 int number_of_perceived_objects);
+                                 uint8_t number_of_perceived_objects);
 
 void setPositionOfObject(etsi_its_cpm_ts_msgs::msg::CollectivePerceptionMessage &collective_perception_message, int i,
                          geometry_msgs::msg::Point point);
