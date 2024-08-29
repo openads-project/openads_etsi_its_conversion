@@ -427,90 +427,143 @@ void cpm2objectlist(const etsi_its_cpm_ts_msgs::msg::CollectivePerceptionMessage
 void objectlist2cpm(const perception_msgs::msg::ObjectList &objectlist_raw,
                     etsi_its_cpm_ts_msgs::msg::CollectivePerceptionMessage &collective_perception_message,
                     tf2_ros::Buffer &tf_buffer_, int zone, bool is_northp) {
-  RCLCPP_INFO(rclcpp::get_logger("ad2etsi_converter_node"), "CONVERTING Object list TO CPM");
+  RCLCPP_INFO(rclcpp::get_logger("ad2etsi_converter_node"), "CONVERTING Objectlist TO CPM");
 
   geometry_msgs::msg::TransformStamped tf;
   perception_msgs::msg::ObjectList objectlist;
 
-  // try {  // Map to UTM for the entire object list
+  geometry_msgs::msg::PointStamped reference_position;
+
+  reference_position.point.x = 0;
+  reference_position.point.y = 0;
+
+
+  std::string header_string = objectlist_raw.header.frame_id;
+
+  // print out the header string
+  RCLCPP_INFO(rclcpp::get_logger("ad2etsi_converter_node"), "Header string: %s", header_string.c_str());
+
+
+
+  if (header_string == "utm_32N") {
+  
+      //set reference position to origin of utm_32N in wgs84
+      reference_position.point.x = 500000.0;
+      reference_position.point.y = 4649776.22;
+
+
+
+      // try to transform map to utm_32N
+      // try {
+      //   tf = tf_buffer_.lookupTransform("map", "utm_32N", objectlist_raw.header.stamp,
+      //                                   rclcpp::Duration::from_seconds(0.01));
+      //   tf2::doTransform(reference_position, reference_position, tf);
+      // } catch (const tf2::TransformException &ex) {
+      //   RCLCPP_ERROR_STREAM(rclcpp::get_logger("ad2etsi_converter_node"),
+      //                       "O->CPM: Could not transform map to utm_32N: " << ex.what());
+      //   return;
+      // }
+
+  }
+
+  else if (header_string == "base_link") {
+      // try tp tramsform base_link to utm_32N
+      // try {
+      //   tf = tf_buffer_.lookupTransform("base_link", "utm_32N", objectlist_raw.header.stamp,
+      //                                   rclcpp::Duration::from_seconds(0.01));
+      //   tf2::doTransform(reference_position, reference_position, tf);
+      // } catch (const tf2::TransformException &ex) {
+      //   RCLCPP_ERROR_STREAM(rclcpp::get_logger("ad2etsi_converter_node"),
+      //                       "O->CPM: Could not transform base_link to utm_32N: " << ex.what());
+      //   return;
+      // }
+
+    
+
+  } 
+  
+  else if (header_string == "map"){
+
+    //set reference position to origin of map in wgs84
+    reference_position.point.x = 0.0;
+    reference_position.point.y = 0.0;
+
+    // try to transform map to utm_32N
+    try {
+      tf = tf_buffer_.lookupTransform("map", "utm_32N", objectlist_raw.header.stamp,
+                                      rclcpp::Duration::from_seconds(0.01));
+      tf2::doTransform(reference_position, reference_position, tf);
+    } catch (const tf2::TransformException &ex) {
+      RCLCPP_ERROR_STREAM(rclcpp::get_logger("ad2etsi_converter_node"),
+                          "O->CPM: Could not transform map to utm_32N: " << ex.what());
+      return;
+    }
+
+    // transform utm_32N to wgs84
+    int zone = 32; // UTM zone
+    bool is_north = true; // Northern hemisphere
+
+    double lat, lon;
+    utmToWgs84(reference_position.point.x, reference_position.point.y, zone, is_north, lat, lon);
+
+    reference_position.point.x = lon;
+    reference_position.point.y = lat;
+
+
+
+  }
+
+
+  
+  else {
+  }
+
+
+  setReferencePosition(collective_perception_message, reference_position);
+
+  // set the reference position of the originating vehicle
+  if (objectlist.objects.size() > 0) {
+    // get position of first object
+
+    // geometry_msgs::msg::Point point = perception_msgs::object_access::getPosition(objectlist.objects[0].state);
+    // geometry_msgs::msg::PointStamped point_stamped;
+
+    // point_stamped.point = point;
+    // point_stamped.header = objectlist.header;
+
+    // Example: Look up a transform
+    // try {
+    //   tf = tf_buffer_.lookupTransform("sensor", "geometric_center", point_stamped.header.stamp,
+    //                                   rclcpp::Duration::from_seconds(0.01));
+    //   tf2::doTransform(point_stamped, point_stamped, tf);
+
+    //   setReferencePosition(collective_perception_message, point_stamped);
+
+    // } catch (tf2::TransformException &ex) {
+    //   RCLCPP_ERROR_STREAM(rclcpp::get_logger("ad2etsi_converter_node"),
+    //                       "O->CPM: Could not transform geometric_center to map: " << ex.what());
+    //   // set ReferencePosition to 0 0 0 if transformation fails
+    //   geometry_msgs::msg::PointStamped point_stamped;
+    //   point_stamped.point.x = 0;
+    //   point_stamped.point.y = 0;
+    //   point_stamped.point.z = 0;
+
+    //   setReferencePosition(collective_perception_message, point_stamped);
+
+    //   return;
+    // }
+  }
+
+  // Map to UTM for the entire object list
+  // try {
   //   tf =
   //       tf_buffer_.lookupTransform("map", "utm_32N", objectlist_raw.header.stamp, rclcpp::Duration::from_seconds(0.01));
   //   tf2::doTransform(objectlist_raw, objectlist, tf);
   // } catch (const tf2::TransformException &ex) {
   //   RCLCPP_ERROR_STREAM(rclcpp::get_logger("ad2etsi_converter_node"),
   //                       "O->CPM: Could not transform map to utm_32N: " << ex.what());
-  //   // set to 0 0 0 if transformation fails
-
   //   return;
   // }
-
-  if (objectlist.objects.size() > 0) {
-    // get position of first object
-
-    geometry_msgs::msg::Point point = perception_msgs::object_access::getPosition(objectlist.objects[0].state);
-    geometry_msgs::msg::PointStamped point_stamped;
-
-    point_stamped.point = point;
-    point_stamped.header = objectlist.header;
-
-
-
-  }
-
-
-
-  // if perceived object is not empty
-  if (objectlist.objects.size() > 0) {
-    // if transformation from map to origin point exists
-
-    RCLCPP_INFO(rclcpp::get_logger("ad2etsi_converter_node"), "1");
-
-    perception_msgs::msg::Object object;
-    object = objectlist.objects[0];
-    perception_msgs::msg::ObjectState state = object.state;
-
-    // geometry_msgs::msg::Point point = perception_msgs::object_access::getPosition(state);
-    // geometry_msgs::msg::PointStamped point_stamped;
-
-    // point_stamped.point = point;
-    // point_stamped.header = objectlist.header;
-
-    // int zone = 32;
-    // bool is_northp = true;
-    // etsi_its_cam_msgs::access::setFromUTMPosition(cam, point_stamped, zone, is_northp);
-
-  }
-
-    if (objectlist.objects.size() > 0) {
-    // get position of first object
-
-    geometry_msgs::msg::Point point = perception_msgs::object_access::getPosition(objectlist.objects[0].state);
-    geometry_msgs::msg::PointStamped point_stamped;
-
-    point_stamped.point = point;
-    point_stamped.header = objectlist.header;
-
-    // get the transform to first object to geometric center of the vehicle
-
-    try {
-      tf = tf_buffer_.lookupTransform("utm_32N", objectlist.header.frame_id, objectlist.header.stamp,
-                                      rclcpp::Duration::from_seconds(0.01));
-    } catch (const tf2::TransformException &ex) {
-      RCLCPP_ERROR_STREAM(rclcpp::get_logger("ad2etsi_converter_node"),
-                          "O->CPM: Could not transform " << objectlist.header.frame_id << " to utm_32N: " << ex.what());
-      // set to 0 0 0 if transformation fails
-      point_stamped.point.x = 0;
-      point_stamped.point.y = 0;
-      point_stamped.point.z = 0;
-    }
-
-    // set the position of the originating vehicle
-
-    etsi_its_cpm_ts_msgs::access::setFromUTMPosition(collective_perception_message, point_stamped, zone, is_northp);
-
-    
-
-  }
 
   RCLCPP_INFO(rclcpp::get_logger("ad2etsi_converter_node"), "2");
 
@@ -519,18 +572,14 @@ void objectlist2cpm(const perception_msgs::msg::ObjectList &objectlist_raw,
   ad2etsi::setContainerID(collective_perception_message, container_id);
   RCLCPP_DEBUG_STREAM(rclcpp::get_logger("ad2etsi_converter_node"), "CPM->O: Container ID: ");
 
-  RCLCPP_INFO(rclcpp::get_logger("ad2etsi_converter_node"), "3");
-
   // Set number of perceived objects
-  uint8_t number_of_perceived_objects = objectlist.objects.size();
+  uint8_t number_of_perceived_objects = objectlist_raw.objects.size();
 
   //write a RCLCPP_INFO that shows the number of perceived objects
   RCLCPP_INFO(rclcpp::get_logger("ad2etsi_converter_node"), "Number of perceived objects: %d",
               number_of_perceived_objects);
 
   setNumberOfPerceivedObjects(collective_perception_message, number_of_perceived_objects);
-
-  RCLCPP_INFO(rclcpp::get_logger("ad2etsi_converter_node"), "4");
 
   // for loop for each object in objectlist to set the perceived objects
 
@@ -541,7 +590,7 @@ void objectlist2cpm(const perception_msgs::msg::ObjectList &objectlist_raw,
 
     // Set Position of Object
     geometry_msgs::msg::Point point = perception_msgs::object_access::getPosition(objectlist_raw.objects[i].state);
-    ad2etsi::setPositionOfObject(collective_perception_message, i, point);
+    //ad2etsi::setPositionOfObject(collective_perception_message, i, point);
 
     // // Set Velocity of Object
     // geometry_msgs::msg::Vector3 velocity = perception_msgs::object_access::getVelocity(objectlist_raw.objects[i].state);
@@ -569,6 +618,16 @@ void objectlist2cpm(const perception_msgs::msg::ObjectList &objectlist_raw,
     // double height = perception_msgs::object_access::getHeight(objectlist_raw.objects[i].state);
     // ad2etsi::setHeightOfObject(collective_perception_message, i, height);
   }
+}
+
+void utmToWgs84(double utm_x, double utm_y, int zone, bool is_north, double &lat, double &lon) {
+    using namespace GeographicLib;
+    try {
+        UTMUPS::Reverse(zone, is_north, utm_x, utm_y, lat, lon);
+    }
+    catch (const GeographicErr& e) {
+        std::cerr << "Error: " << e.what() << std::endl;
+    }
 }
 
 // /**
@@ -908,5 +967,22 @@ inline void setHeightOfObject(etsi_its_cpm_ts_msgs::msg::CollectivePerceptionMes
       .container_data.perceived_object_container.perceived_objects.array[number_of_object]
       .object_dimension_z.value.value = height;
 }
+
+/**
+   * @brief Set the Reference Position of the CollectivePerceptionMessage
+   *
+   * @param collective_perception_message CollectivePerceptionMessage to set the Reference Position
+   */
+inline void setReferencePosition(etsi_its_cpm_ts_msgs::msg::CollectivePerceptionMessage &collective_perception_message,
+                                 geometry_msgs::msg::PointStamped point_stamped) {
+  int32_t x = point_stamped.point.x * 10000000;
+  int32_t y = point_stamped.point.y * 10000000;
+  int32_t z = point_stamped.point.z * 10000000;
+
+  collective_perception_message.payload.management_container.reference_position.latitude.value = x;
+  collective_perception_message.payload.management_container.reference_position.longitude.value = y;
+  collective_perception_message.payload.management_container.reference_position.altitude.altitude_value.value = z;
+}
+
 
 }  // namespace ad2etsi

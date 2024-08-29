@@ -9,6 +9,9 @@
 #include <perception_msgs/msg/object_list.hpp>
 #include <tf2_perception_msgs/tf2_perception_msgs.hpp>
 #include <vector>
+#include <iostream>
+#include <GeographicLib/UTMUPS.hpp>
+#include <GeographicLib/Geodesic.hpp>
 
 namespace ad2etsi {
 
@@ -16,6 +19,8 @@ std::vector<etsi_its_cpm_ts_msgs::msg::WrappedCpmContainer> array;
 
 etsi_its_cpm_ts_msgs::msg::WrappedCpmContainer newContainer;
 etsi_its_cpm_ts_msgs::msg::PerceivedObject newPerceivedObject;
+
+void utmToWgs84(double utm_x, double utm_y, int zone, bool is_north, double &lat, double &lon);
 
 // Convert cam to egoData, which will be in utm_32N or another UTM zone specified by parameters
 void cam2egodata(const etsi_its_cam_msgs::msg::CAM &cam, perception_msgs::msg::EgoData &ego_data,
@@ -64,6 +69,9 @@ void setHeightOfObject(etsi_its_cpm_ts_msgs::msg::CollectivePerceptionMessage &c
 
 void setLengthOfObject(etsi_its_cpm_ts_msgs::msg::CollectivePerceptionMessage &collective_perception_message, int i,
                        double length);
+
+void setReferencePosition(etsi_its_cpm_ts_msgs::msg::CollectivePerceptionMessage &collective_perception_message,
+                          geometry_msgs::msg::PointStamped point_stamped);                      
 
 using st = etsi_its_cam_msgs::msg::StationType;
 using oc = perception_msgs::msg::ObjectClassification;
