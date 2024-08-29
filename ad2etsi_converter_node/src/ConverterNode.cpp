@@ -17,6 +17,11 @@ const std::string ConverterNode::kInputTopicCam = "~/cam_in";
 const std::string ConverterNode::kOutputTopicCam = "~/cam_out";
 const std::string ConverterNode::kInputTopicEgoData = "~/egodata_in";
 const std::string ConverterNode::kOutputTopicEgoData = "~/egodata_out";
+const std::string ConverterNode::kInputTopicObjectList = "~/objectlist_in";
+const std::string ConverterNode::kOutputTopicObjectList = "~/objectlist_out";
+const std::string ConverterNode::kOutputTopicCollectivePerceptionMessage = "~/cpm_out";
+const std::string ConverterNode::kInputTopicCollectivePerceptionMessage = "~/cpm_in";
+
 
 /**
  * @brief Creates the sample node inheriting from the Node class.
@@ -128,10 +133,19 @@ void ConverterNode::setup() {
   egodata_subscriber_ = this->create_subscription<perception_msgs::msg::EgoData>(
       kInputTopicEgoData, 10, std::bind(&ConverterNode::egoDataCallback, this, std::placeholders::_1));
   RCLCPP_INFO(this->get_logger(), "Subscribed to '%s'", egodata_subscriber_->get_topic_name());
+  cpm_subscriber_ = this->create_subscription<etsi_its_cpm_ts_msgs::msg::CollectivePerceptionMessage>(
+      kInputTopicCollectivePerceptionMessage, 10, std::bind(&ConverterNode::cpmCallback, this, std::placeholders::_1));
+  RCLCPP_INFO(this->get_logger(), "Subscribed to '%s'", cpm_subscriber_->get_topic_name());
+  objectlist_subscriber_ = this->create_subscription<perception_msgs::msg::ObjectList>(
+      kInputTopicObjectList, 10, std::bind(&ConverterNode::objectListCallback, this, std::placeholders::_1));
+  RCLCPP_INFO(this->get_logger(), "Subscribed to '%s'", objectlist_subscriber_->get_topic_name());
 
   // create a publisher for publishing messages
   cam_publisher_ = this->create_publisher<etsi_its_cam_msgs::msg::CAM>(kOutputTopicCam, 10);
   egodata_publisher_ = this->create_publisher<perception_msgs::msg::EgoData>(kOutputTopicEgoData, 10);
+  cpm_publisher_ = this->create_publisher<etsi_its_cpm_ts_msgs::msg::CollectivePerceptionMessage>(
+      kOutputTopicCollectivePerceptionMessage, 10);
+  objectlist_publisher_ = this->create_publisher<perception_msgs::msg::ObjectList>(kOutputTopicObjectList, 10);
 }
 
 /**
@@ -190,6 +204,22 @@ void ConverterNode::egoDataCallback(perception_msgs::msg::EgoData::ConstSharedPt
 }
 
 /**
+ * @brief This callback is invoked when the subscriber receives a message
+ *
+ * @param[in] msg   input
+ */
+void ConverterNode::objectListCallback(perception_msgs::msg::ObjectList::ConstSharedPtr msg) {
+  // convert the received message and publish the result
+  etsi_its_cpm_ts_msgs::msg::CollectivePerceptionMessage::UniquePtr collective_perception_message = std::make_unique<etsi_its_cpm_ts_msgs::msg::CollectivePerceptionMessage>();
+  try {
+    ad2etsi::objectlist2cpm(*msg, *collective_perception_message, *tf_buffer_.get(), zone, is_northp);
+    cpm_publisher_->publish(std::move(collective_perception_message));
+  } catch (const std::exception& e) {
+    RCLCPP_ERROR(this->get_logger(), "Error converting ObjectList to CPM: %s", e.what());
+  }
+}
+
+/**
  * @brief Resets all unique or shared pointers to subcomponents, in particular
  * publisher/subscriber
  */
@@ -199,6 +229,10 @@ void ConverterNode::cleanUp() {
   cam_publisher_.reset();
   egodata_publisher_.reset();
   parameters_callback_.reset();
+  cpm_publisher_.reset();
+  cpm_subscriber_.reset();
+  objectlist_publisher_.reset();
+  objectlist_subscriber_.reset();
 }
 
 /// Transition callback for state configuring
@@ -244,6 +278,8 @@ rclcpp_lifecycle::node_interfaces::LifecycleNodeInterface::CallbackReturn Conver
 
   cam_publisher_->on_activate();
   egodata_publisher_->on_activate();
+  cpm_publisher_->on_activate();
+  objectlist_publisher_->on_activate();
 
   return rclcpp_lifecycle::node_interfaces::LifecycleNodeInterface::CallbackReturn::SUCCESS;
 }
@@ -265,6 +301,8 @@ rclcpp_lifecycle::node_interfaces::LifecycleNodeInterface::CallbackReturn Conver
 
   cam_publisher_->on_deactivate();
   egodata_publisher_->on_deactivate();
+  cpm_publisher_->on_deactivate();
+  objectlist_publisher_->on_deactivate();
 
   return rclcpp_lifecycle::node_interfaces::LifecycleNodeInterface::CallbackReturn::SUCCESS;
 }

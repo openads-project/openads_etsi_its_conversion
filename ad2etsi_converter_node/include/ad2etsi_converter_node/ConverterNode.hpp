@@ -26,6 +26,10 @@ class ConverterNode : public rclcpp_lifecycle::LifecycleNode {
   static const std::string kOutputTopicCam;
   static const std::string kInputTopicEgoData;
   static const std::string kOutputTopicEgoData;
+  static const std::string kOutputTopicObjectList;
+  static const std::string kInputTopicObjectList;
+  static const std::string kOutputTopicCollectivePerceptionMessage;
+  static const std::string kInputTopicCollectivePerceptionMessage;
 
   rclcpp_lifecycle::node_interfaces::LifecycleNodeInterface::CallbackReturn on_configure(
       const rclcpp_lifecycle::State &state) override;
@@ -54,15 +58,22 @@ class ConverterNode : public rclcpp_lifecycle::LifecycleNode {
 
   void camCallback(etsi_its_cam_msgs::msg::CAM::ConstSharedPtr msg);
   void egoDataCallback(perception_msgs::msg::EgoData::ConstSharedPtr msg);
+  void cpmCallback(etsi_its_cpm_ts_msgs::msg::CollectivePerceptionMessage::ConstSharedPtr msg);
+  void objectListCallback(perception_msgs::msg::ObjectList::ConstSharedPtr msg);
 
   OnSetParametersCallbackHandle::SharedPtr parameters_callback_;
   std::vector<std::tuple<std::string, std::function<void(const rclcpp::Parameter &)>>> auto_reconfigurable_params_;
 
   rclcpp_lifecycle::LifecyclePublisher<etsi_its_cam_msgs::msg::CAM>::SharedPtr cam_publisher_;
   rclcpp_lifecycle::LifecyclePublisher<perception_msgs::msg::EgoData>::SharedPtr egodata_publisher_;
+  rclcpp_lifecycle::LifecyclePublisher<perception_msgs::msg::ObjectList>::SharedPtr objectlist_publisher_;
+  rclcpp_lifecycle::LifecyclePublisher<etsi_its_cpm_ts_msgs::msg::CollectivePerceptionMessage>::SharedPtr
+      cpm_publisher_;
 
   rclcpp::Subscription<etsi_its_cam_msgs::msg::CAM>::SharedPtr cam_subscriber_;
   rclcpp::Subscription<perception_msgs::msg::EgoData>::SharedPtr egodata_subscriber_;
+  rclcpp::Subscription<perception_msgs::msg::EgoData>::SharedPtr objectlist_subscriber_;
+  rclcpp::Subscription<perception_msgs::msg::EgoData>::SharedPtr cpm_subscriber_;
 
   std::unique_ptr<tf2_ros::Buffer> tf_buffer_;
   std::shared_ptr<tf2_ros::TransformListener> tf_listener_;

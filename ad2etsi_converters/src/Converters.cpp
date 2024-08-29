@@ -425,7 +425,7 @@ void cpm2objectlist(const etsi_its_cpm_ts_msgs::msg::CollectivePerceptionMessage
                     uint64_t now_in_seconds) {}
 
 void objectlist2cpm(const perception_msgs::msg::ObjectList &objectlist_raw,
-                    etsi_its_cam_msgs::msg::CollectivePerceptionMessage &collective_perception_message,
+                    etsi_its_cpm_ts_msgs::msg::CollectivePerceptionMessage &collective_perception_message,
                     tf2_ros::Buffer &tf_buffer_) {
   RCLCPP_INFO(rclcpp::get_logger("ad2etsi_converter_node"), "CONVERTING Object list TO CPM");
 
@@ -444,24 +444,24 @@ void objectlist2cpm(const perception_msgs::msg::ObjectList &objectlist_raw,
     return;
   }
 
-  perception_msgs::msg::ObjectState state = ego_data.state;
+  //perception_msgs::msg::ObjectState state = ego_data.state;
 
-  // Set ITS PDU Header
-  int station_id = ego_data.vehicle_id;
-  etsi_its_cam_msgs::access::setItsPduHeader(cam, station_id /*, protocol_version = 0*/);
-  RCLCPP_INFO(rclcpp::get_logger("ad2etsi_converter_node"), "E->C: Header done");
+  // // Set ITS PDU Header
+  // int station_id = ego_data.vehicle_id;
+  // etsi_its_cam_msgs::access::setItsPduHeader(cam, station_id /*, protocol_version = 0*/);
+  // RCLCPP_INFO(rclcpp::get_logger("ad2etsi_converter_node"), "E->C: Header done");
 
-  // Set GenerationDeltaTime
+  // // Set GenerationDeltaTime
 
-  uint64_t unix_nanosecs = ego_data.header.stamp.sec * 1e9 + ego_data.header.stamp.nanosec;
-  RCLCPP_INFO_STREAM(rclcpp::get_logger("ad2etsi_converter_node"), "E->C: Unix Nanosecs: " << unix_nanosecs);
+  // uint64_t unix_nanosecs = ego_data.header.stamp.sec * 1e9 + ego_data.header.stamp.nanosec;
+  // RCLCPP_INFO_STREAM(rclcpp::get_logger("ad2etsi_converter_node"), "E->C: Unix Nanosecs: " << unix_nanosecs);
 
-  etsi_its_cam_msgs::access::setGenerationDeltaTime(
-      cam, unix_nanosecs, etsi_its_msgs::getLeapSecondInsertionsSince2004((uint64_t)ego_data.header.stamp.sec));
+  // etsi_its_cam_msgs::access::setGenerationDeltaTime(
+  //     cam, unix_nanosecs, etsi_its_msgs::getLeapSecondInsertionsSince2004((uint64_t)ego_data.header.stamp.sec));
 
-  RCLCPP_INFO_STREAM(rclcpp::get_logger("ad2etsi_converter_node"),
-                     "E->C: Generation Delta Time: " << cam.cam.generation_delta_time.value);
-  RCLCPP_INFO(rclcpp::get_logger("ad2etsi_converter_node"), "E->C: Delta Time done");
+  // RCLCPP_INFO_STREAM(rclcpp::get_logger("ad2etsi_converter_node"),
+  //                    "E->C: Generation Delta Time: " << cam.cam.generation_delta_time.value);
+  // RCLCPP_INFO(rclcpp::get_logger("ad2etsi_converter_node"), "E->C: Delta Time done");
 
   // Set ReferencePosition
 
@@ -490,44 +490,44 @@ void objectlist2cpm(const perception_msgs::msg::ObjectList &objectlist_raw,
   setContainerID(collective_perception_message, 0);
 
   // Set number of perceived objects
-  setNumberPercievedObjects(collective_perception_message, objectlist.objects.size());
+  setNumberOfPerceivedObjects(collective_perception_message, objectlist.objects.size());
 
   // for loop for each object in objectlist to set the perceived objects
 
   for (size_t i = 0; i < objectlist.objects.size(); i++) {
     // Set ObjectID
-    Identifier2B object_id = objectlist.objects[i].id;
-    setObjectID(collective_perception_messages, i, object_id);
+    int object_id = objectlist.objects[i].id;
+    setObjectID(collective_perception_message, i, object_id);
 
     // Set Position of Object
     geometry_msgs::msg::Point point = perception_msgs::object_access::getPosition(objectlist.objects[i].state);
-    setPositionOfObject(collective_perception_messages, i, point);
+    setPositionOfObject(collective_perception_message, i, point);
 
     // Set Velocity of Object
     geometry_msgs::msg::Vector3 velocity = perception_msgs::object_access::getVelocity(objectlist.objects[i].state);
-    setVelocityOfObject(collective_perception_messages, i, velocity);
+    setVelocityOfObject(collective_perception_message, i, velocity);
 
     // Set Acceleration of Object
     geometry_msgs::msg::Vector3 acceleration =
         perception_msgs::object_access::getAcceleration(objectlist.objects[i].state);
-    setAccelerationOfObject(collective_perception_messages, i, acceleration);
+    setAccelerationOfObject(collective_perception_message, i, acceleration);
 
     // Set Yaw of Object
     double yaw = perception_msgs::object_access::getYaw(objectlist.objects[i].state);
-    setAngularVelocityZOfObject(collective_perception_messages, i, yaw);
+    setAngularVelocityZOfObject(collective_perception_message, i, yaw);
 
     // Set Dimensions of Object
     // Set Width of Object
     double width = perception_msgs::object_access::getWidth(objectlist.objects[i].state);
-    setWidthOfObject(collective_perception_messages, i, width);
+    setWidthOfObject(collective_perception_message, i, width);
 
     // Set Length of Object
     double length = perception_msgs::object_access::getLength(objectlist.objects[i].state);
-    setLengthOfObject(collective_perception_messages, i, length);
+    setLengthOfObject(collective_perception_message, i, length);
 
     //set Height of Object
     double height = perception_msgs::object_access::getHeight(objectlist.objects[i].state);
-    setHeightOfObject(collective_perception_messages, i, height);
+    setHeightOfObject(collective_perception_message, i, height);
   }
 }
 
@@ -625,9 +625,10 @@ void objectlist2cpm(const perception_msgs::msg::ObjectList &objectlist_raw,
    *
    * @param collective_perception_message CollectivePerceptionMessage to set the number of perceived objects
    */
-inline void setNumberPercievedObjects(const CollectivePerceptionMessage &collective_perception_message, uint8 number) {
-  collective_perception_message.payload.cpm_containers.container_data.perceived_object_container
-      .number_of_perceived_objects.value = number;
+inline void setNumberPercievedObjects(
+    etsi_its_cpm_ts_msgs::msg::CollectivePerceptionMessage &collective_perception_message, int number) {
+  collective_perception_message.payload.cpm_containers.value.array[0]
+      .container_data.perceived_object_container.number_of_perceived_objects.value = number;
 }
 
 /**
@@ -635,8 +636,9 @@ inline void setNumberPercievedObjects(const CollectivePerceptionMessage &collect
    *
    * @param collective_perception_message CollectivePerceptionMessage to set the ContainerID
    */
-inline void setContainerID(const CollectivePerceptionMessage &collective_perception_message, uint8 value) {
-  collective_perception_message.payload.cpm_containers.choice.value = value;
+inline void setContainerID(etsi_its_cpm_ts_msgs::msg::CollectivePerceptionMessage &collective_perception_message,
+                           int value) {
+  collective_perception_message.payload.cpm_containers.value.array[0].container_id.value = value;
 }
 
 /**
@@ -644,10 +646,10 @@ inline void setContainerID(const CollectivePerceptionMessage &collective_percept
    *
    * @param collective_perception_message CollectivePerceptionMessage to set the ObjectID
    */
-inline void setObjectID(const CollectivePerceptionMessage &collective_perception_message, uint8 number_of_object,
-                        uint8 value) {
-  collective_perception_message.payload.cpm_containers.container_data.perceived_object_container.perceived_objects
-      .array[number_of_object]
+inline void setObjectID(etsi_its_cpm_ts_msgs::msg::CollectivePerceptionMessage &collective_perception_message,
+                        int number_of_object, int value) {
+  collective_perception_message.payload.cpm_containers.value.array[0]
+      .container_data.perceived_object_container.perceived_objects.array[number_of_object]
       .object_id.value = value;
 }
 
@@ -656,18 +658,18 @@ inline void setObjectID(const CollectivePerceptionMessage &collective_perception
    *
    * @param collective_perception_message CollectivePerceptionMessage to set the Position of the Object
    */
-inline void setPositionOfObject(const CollectivePerceptionMessage &collective_perception_message,
-                                uint8 number_of_object, geometry_msgs::msg::Point point) {
-  collective_perception_message.payload.cpm_containers.container_data.perceived_object_container.perceived_objects
-      .array[number_of_object]
+inline void setPositionOfObject(etsi_its_cpm_ts_msgs::msg::CollectivePerceptionMessage &collective_perception_message,
+                                int number_of_object, geometry_msgs::msg::Point point) {
+  collective_perception_message.payload.cpm_containers.value.array[0]
+      .container_data.perceived_object_container.perceived_objects.array[number_of_object]
       .position.x_coordinate.value.value = point.x;
 
-  collective_perception_message.payload.cpm_containers.container_data.perceived_object_container.perceived_objects
-      .array[number_of_object]
+  collective_perception_message.payload.cpm_containers.value.array[0]
+      .container_data.perceived_object_container.perceived_objects.array[number_of_object]
       .position.y_coordinate.value.value = point.y;
 
-  collective_perception_message.payload.cpm_containers.container_data.perceived_object_container.perceived_objects
-      .array[number_of_object]
+  collective_perception_message.payload.cpm_containers.value.array[0]
+      .container_data.perceived_object_container.perceived_objects.array[number_of_object]
       .position.z_coordinate.value.value = point.z;
 }
 
@@ -676,18 +678,18 @@ inline void setPositionOfObject(const CollectivePerceptionMessage &collective_pe
    *
    * @param collective_perception_message CollectivePerceptionMessage to set the Velocity of the Object
    */
-inline void setVelocityOfObject(const CollectivePerceptionMessage &collective_perception_message,
-                                uint8 number_of_object, geometry_msgs::msg::Vector3 velocity) {
-  collective_perception_message.payload.cpm_containers.container_data.perceived_object_container.perceived_objects
-      .array[number_of_object]
+inline void setVelocityOfObject(etsi_its_cpm_ts_msgs::msg::CollectivePerceptionMessage &collective_perception_message,
+                                int number_of_object, geometry_msgs::msg::Vector3 velocity) {
+  collective_perception_message.payload.cpm_containers.value.array[0]
+      .container_data.perceived_object_container.perceived_objects.array[number_of_object]
       .velocity.cartesian_velocity.x_velocity.value.value = velocity.x;
 
-  collective_perception_message.payload.cpm_containers.container_data.perceived_object_container.perceived_objects
-      .array[number_of_object]
+  collective_perception_message.payload.cpm_containers.value.array[0]
+      .container_data.perceived_object_container.perceived_objects.array[number_of_object]
       .velocity.cartesian_velocity.y_velocity.value.value = velocity.y;
 
-  collective_perception_message.payload.cpm_containers.container_data.perceived_object_container.perceived_objects
-      .array[number_of_object]
+  collective_perception_message.payload.cpm_containers.value.array[0]
+      .container_data.perceived_object_container.perceived_objects.array[number_of_object]
       .velocity.cartesian_velocity.z_velocity.value.value = velocity.z;
 }
 
@@ -696,18 +698,19 @@ inline void setVelocityOfObject(const CollectivePerceptionMessage &collective_pe
    *
    * @param collective_perception_message CollectivePerceptionMessage to set the Acceleration of the Object
    */
-inline void setAccelerationOfObject(const CollectivePerceptionMessage &collective_perception_message,
-                                    uint8 number_of_object, geometry_msgs::msg::Vector3 acceleration) {
-  collective_perception_message.payload.cpm_containers.container_data.perceived_object_container.perceived_objects
-      .array[number_of_object]
+inline void setAccelerationOfObject(
+    etsi_its_cpm_ts_msgs::msg::CollectivePerceptionMessage &collective_perception_message, int number_of_object,
+    geometry_msgs::msg::Vector3 acceleration) {
+  collective_perception_message.payload.cpm_containers.value.array[0]
+      .container_data.perceived_object_container.perceived_objects.array[number_of_object]
       .acceleration.cartesian_acceleration.x_acceleration.value.value = acceleration.x;
 
-  collective_perception_message.payload.cpm_containers.container_data.perceived_object_container.perceived_objects
-      .array[number_of_object]
+  collective_perception_message.payload.cpm_containers.value.array[0]
+      .container_data.perceived_object_container.perceived_objects.array[number_of_object]
       .acceleration.cartesian_acceleration.y_acceleration.value.value = acceleration.y;
 
-  collective_perception_message.payload.cpm_containers.container_data.perceived_object_container.perceived_objects
-      .array[number_of_object]
+  collective_perception_message.payload.cpm_containers.value.array[0]
+      .container_data.perceived_object_container.perceived_objects.array[number_of_object]
       .acceleration.cartesian_acceleration.z_acceleration.value.value = acceleration.z;
 }
 
@@ -716,10 +719,11 @@ inline void setAccelerationOfObject(const CollectivePerceptionMessage &collectiv
    *
    * @param collective_perception_message CollectivePerceptionMessage to set the Angular Velocity Z of the Object
    */
-inline void setAngularVelocityZOfObject(const CollectivePerceptionMessage &collective_perception_message,
-                                        uint8 number_of_object, double angular_velocity_z) {
-  collective_perception_message.payload.cpm_containers.container_data.perceived_object_container.perceived_objects
-      .array[number_of_object]
+inline void setAngularVelocityZOfObject(
+    etsi_its_cpm_ts_msgs::msg::CollectivePerceptionMessage &collective_perception_message, int number_of_object,
+    double angular_velocity_z) {
+  collective_perception_message.payload.cpm_containers.value.array[0]
+      .container_data.perceived_object_container.perceived_objects.array[number_of_object]
       .z_angular_velocity.value.value = angular_velocity_z;
 }
 
@@ -728,10 +732,10 @@ inline void setAngularVelocityZOfObject(const CollectivePerceptionMessage &colle
    *
    * @param collective_perception_message CollectivePerceptionMessage to set the Width of the Object
    */
-inline void setWidthOfObject(const CollectivePerceptionMessage &collective_perception_message, uint8 number_of_object,
-                             double width) {
-  collective_perception_message.payload.cpm_containers.container_data.perceived_object_container.perceived_objects
-      .array[number_of_object]
+inline void setWidthOfObject(etsi_its_cpm_ts_msgs::msg::CollectivePerceptionMessage &collective_perception_message,
+                             int number_of_object, double width) {
+  collective_perception_message.payload.cpm_containers.value.array[0]
+      .container_data.perceived_object_container.perceived_objects.array[number_of_object]
       .object_dimension_x.value.value = width;
 }
 
@@ -740,10 +744,10 @@ inline void setWidthOfObject(const CollectivePerceptionMessage &collective_perce
    *
    * @param collective_perception_message CollectivePerceptionMessage to set the Length of the Object
    */
-inline void setLengthOfObject(const CollectivePerceptionMessage &collective_perception_message, uint8 number_of_object,
-                              double length) {
-  collective_perception_message.payload.cpm_containers.container_data.perceived_object_container.perceived_objects
-      .array[number_of_object]
+inline void setLengthOfObject(etsi_its_cpm_ts_msgs::msg::CollectivePerceptionMessage &collective_perception_message,
+                              int number_of_object, double length) {
+  collective_perception_message.payload.cpm_containers.value.array[0]
+      .container_data.perceived_object_container.perceived_objects.array[number_of_object]
       .object_dimension_y.value.value = length;
 }
 
@@ -752,10 +756,10 @@ inline void setLengthOfObject(const CollectivePerceptionMessage &collective_perc
    *
    * @param collective_perception_message CollectivePerceptionMessage to set the Height of the Object
    */
-inline void setHeightOfObject(const CollectivePerceptionMessage &collective_perception_message, uint8 number_of_object,
-                              double height) {
-  collective_perception_message.payload.cpm_containers.container_data.perceived_object_container.perceived_objects
-      .array[number_of_object]
+inline void setHeightOfObject(etsi_its_cpm_ts_msgs::msg::CollectivePerceptionMessage &collective_perception_message,
+                              int number_of_object, double height) {
+  collective_perception_message.payload.cpm_containers.value.array[0]
+      .container_data.perceived_object_container.perceived_objects.array[number_of_object]
       .object_dimension_z.value.value = height;
 }
 

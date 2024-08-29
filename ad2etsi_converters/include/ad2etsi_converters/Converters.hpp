@@ -3,7 +3,9 @@
 #include <tf2_ros/buffer.h>
 #include <tf2_ros/transform_listener.h>
 #include <etsi_its_cam_msgs/msg/cam.hpp>
+#include <etsi_its_cpm_ts_msgs/msg/collective_perception_message.hpp>
 #include <perception_msgs/msg/ego_data.hpp>
+#include <perception_msgs/msg/object_list.hpp>
 #include <tf2_perception_msgs/tf2_perception_msgs.hpp>
 
 namespace ad2etsi {
@@ -19,15 +21,42 @@ void cam2egodata(const etsi_its_cam_msgs::msg::CAM &cam, perception_msgs::msg::E
 void egodata2cam(const perception_msgs::msg::EgoData &ego_data, etsi_its_cam_msgs::msg::CAM &cam,
                  tf2_ros::Buffer &tf_buffer_, int zone = 32, bool is_northp = true);
 
-void cpm2objectlist(const etsi_its_cpm_ts_msgs::msg::CollectivePerceptionMessages &collective_perception_message,
+void cpm2objectlist(const etsi_its_cpm_ts_msgs::msg::CollectivePerceptionMessage &collective_perception_message,
                     perception_msgs::msg::ObjectList &object_list, uint64_t now_in_seconds, int zone = 32,
                     bool is_northp = true);
 void objectlist2cpm(const perception_msgs::msg::ObjectList &object_list,
-                    etsi_its_cpm_ts_msgs::msg::CollectivePerceptionMessages &collective_perception_message,
+                    etsi_its_cpm_ts_msgs::msg::CollectivePerceptionMessage &collective_perception_message,
                     tf2_ros::Buffer &tf_buffer_, int zone = 32, bool is_northp = true);
 
-setObjectID(const etsi_its_cpm_ts_msgs::msg::CollectivePerceptionMessage &collective_perception_message, int i,
-            int object_id);
+void setObjectID(etsi_its_cpm_ts_msgs::msg::CollectivePerceptionMessage &collective_perception_message, int i,
+                 int object_id);
+
+void setContainerID(etsi_its_cpm_ts_msgs::msg::CollectivePerceptionMessage &collective_perception_message,
+                    int container_id);
+
+void setNumberOfPerceivedObjects(etsi_its_cpm_ts_msgs::msg::CollectivePerceptionMessage &collective_perception_message,
+                                 int number_of_perceived_objects);
+
+void setPositionOfObject(etsi_its_cpm_ts_msgs::msg::CollectivePerceptionMessage &collective_perception_message, int i,
+                         geometry_msgs::msg::Point point);
+
+void setVelocityOfObject(etsi_its_cpm_ts_msgs::msg::CollectivePerceptionMessage &collective_perception_message, int i,
+                         geometry_msgs::msg::Vector3 velocity);
+
+void setAccelerationOfObject(etsi_its_cpm_ts_msgs::msg::CollectivePerceptionMessage &collective_perception_message,
+                             int i, geometry_msgs::msg::Vector3 acceleration);
+
+void setAngularVelocityZOfObject(etsi_its_cpm_ts_msgs::msg::CollectivePerceptionMessage &collective_perception_message,
+                                 int i, double angular_velocity_z);
+
+void setWidthOfObject(etsi_its_cpm_ts_msgs::msg::CollectivePerceptionMessage &collective_perception_message, int i,
+                      double width);
+
+void setHeightOfObject(etsi_its_cpm_ts_msgs::msg::CollectivePerceptionMessage &collective_perception_message, int i,
+                       double height);
+
+void setLengthOfObject(etsi_its_cpm_ts_msgs::msg::CollectivePerceptionMessage &collective_perception_message, int i,
+                       double length);
 
 using st = etsi_its_cam_msgs::msg::StationType;
 using oc = perception_msgs::msg::ObjectClassification;
