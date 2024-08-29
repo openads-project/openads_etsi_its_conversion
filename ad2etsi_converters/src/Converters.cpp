@@ -444,6 +444,21 @@ void objectlist2cpm(const perception_msgs::msg::ObjectList &objectlist_raw,
   //   return;
   // }
 
+  if (objectlist.objects.size() > 0) {
+    // get position of first object
+
+    geometry_msgs::msg::Point point = perception_msgs::object_access::getPosition(objectlist.objects[0].state);
+    geometry_msgs::msg::PointStamped point_stamped;
+
+    point_stamped.point = point;
+    point_stamped.header = objectlist.header;
+
+
+
+  }
+
+
+
   // if perceived object is not empty
   if (objectlist.objects.size() > 0) {
     // if transformation from map to origin point exists
@@ -464,7 +479,37 @@ void objectlist2cpm(const perception_msgs::msg::ObjectList &objectlist_raw,
     // bool is_northp = true;
     // etsi_its_cam_msgs::access::setFromUTMPosition(cam, point_stamped, zone, is_northp);
 
-  } else {
+  }
+
+    if (objectlist.objects.size() > 0) {
+    // get position of first object
+
+    geometry_msgs::msg::Point point = perception_msgs::object_access::getPosition(objectlist.objects[0].state);
+    geometry_msgs::msg::PointStamped point_stamped;
+
+    point_stamped.point = point;
+    point_stamped.header = objectlist.header;
+
+    // get the transform to first object to geometric center of the vehicle
+
+    try {
+      tf = tf_buffer_.lookupTransform("utm_32N", objectlist.header.frame_id, objectlist.header.stamp,
+                                      rclcpp::Duration::from_seconds(0.01));
+    } catch (const tf2::TransformException &ex) {
+      RCLCPP_ERROR_STREAM(rclcpp::get_logger("ad2etsi_converter_node"),
+                          "O->CPM: Could not transform " << objectlist.header.frame_id << " to utm_32N: " << ex.what());
+      // set to 0 0 0 if transformation fails
+      point_stamped.point.x = 0;
+      point_stamped.point.y = 0;
+      point_stamped.point.z = 0;
+    }
+
+    // set the position of the originating vehicle
+
+    etsi_its_cpm_ts_msgs::access::setFromUTMPosition(collective_perception_message, point_stamped, zone, is_northp);
+
+    
+
   }
 
   RCLCPP_INFO(rclcpp::get_logger("ad2etsi_converter_node"), "2");
