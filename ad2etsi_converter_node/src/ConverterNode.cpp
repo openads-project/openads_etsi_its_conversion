@@ -20,8 +20,7 @@ const std::string ConverterNode::kOutputTopicEgoData = "~/egodata_out";
 const std::string ConverterNode::kInputTopicObjectList = "/object_list";
 const std::string ConverterNode::kOutputTopicObjectList = "~/objectlist_out";
 const std::string ConverterNode::kOutputTopicCollectivePerceptionMessage = "~/cpm_out";
-const std::string ConverterNode::kInputTopicCollectivePerceptionMessage = "~/cpm_in";
-
+const std::string ConverterNode::kInputTopicCollectivePerceptionMessage = "~/cpm_out";
 
 /**
  * @brief Creates the sample node inheriting from the Node class.
@@ -133,9 +132,9 @@ void ConverterNode::setup() {
   egodata_subscriber_ = this->create_subscription<perception_msgs::msg::EgoData>(
       kInputTopicEgoData, 10, std::bind(&ConverterNode::egoDataCallback, this, std::placeholders::_1));
   RCLCPP_INFO(this->get_logger(), "Subscribed to '%s'", egodata_subscriber_->get_topic_name());
-  // cpm_subscriber_ = this->create_subscription<etsi_its_cpm_ts_msgs::msg::CollectivePerceptionMessage>(
-  //     kInputTopicCollectivePerceptionMessage, 10, std::bind(&ConverterNode::cpmCallback, this, std::placeholders::_1));
-  // RCLCPP_INFO(this->get_logger(), "Subscribed to '%s'", cpm_subscriber_->get_topic_name());
+  cpm_subscriber_ = this->create_subscription<etsi_its_cpm_ts_msgs::msg::CollectivePerceptionMessage>(
+      kInputTopicCollectivePerceptionMessage, 10, std::bind(&ConverterNode::cpmCallback, this, std::placeholders::_1));
+  RCLCPP_INFO(this->get_logger(), "Subscribed to '%s'", cpm_subscriber_->get_topic_name());
   objectlist_subscriber_ = this->create_subscription<perception_msgs::msg::ObjectList>(
       kInputTopicObjectList, 10, std::bind(&ConverterNode::objectListCallback, this, std::placeholders::_1));
   RCLCPP_INFO(this->get_logger(), "Subscribed to '%s'", objectlist_subscriber_->get_topic_name());
@@ -210,12 +209,29 @@ void ConverterNode::egoDataCallback(perception_msgs::msg::EgoData::ConstSharedPt
  */
 void ConverterNode::objectListCallback(perception_msgs::msg::ObjectList::ConstSharedPtr msg) {
   // convert the received message and publish the result
-  etsi_its_cpm_ts_msgs::msg::CollectivePerceptionMessage::UniquePtr collective_perception_message = std::make_unique<etsi_its_cpm_ts_msgs::msg::CollectivePerceptionMessage>();
+  etsi_its_cpm_ts_msgs::msg::CollectivePerceptionMessage::UniquePtr collective_perception_message =
+      std::make_unique<etsi_its_cpm_ts_msgs::msg::CollectivePerceptionMessage>();
   try {
     ad2etsi::objectlist2cpm(*msg, *collective_perception_message, *tf_buffer_.get(), zone, is_northp);
     cpm_publisher_->publish(std::move(collective_perception_message));
   } catch (const std::exception& e) {
     RCLCPP_ERROR(this->get_logger(), "Error converting ObjectList to CPM: %s", e.what());
+  }
+}
+
+/**
+ * @brief This callback is invoked when the subscriber receives a message
+ *
+ * @param[in] msg   input
+ */
+void ConverterNode::cpmCallback(etsi_its_cpm_ts_msgs::msg::CollectivePerceptionMessage::ConstSharedPtr msg) {
+  // convert the received message and publish the result
+  perception_msgs::msg::ObjectList::UniquePtr object_list = std::make_unique<perception_msgs::msg::ObjectList>();
+  try {
+    ad2etsi::cpm2objectlist(*msg, *object_list, this->now().seconds(), zone, is_northp);
+    objectlist_publisher_->publish(std::move(object_list));
+  } catch (const std::exception& e) {
+    RCLCPP_ERROR(this->get_logger(), "Error converting CPM to ObjectList: %s", e.what());
   }
 }
 

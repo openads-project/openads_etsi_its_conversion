@@ -12,11 +12,10 @@ namespace ad2etsi {
 void cam2egodata(const etsi_its_cam_msgs::msg::CAM &cam, perception_msgs::msg::EgoData &ego_data,
                  uint64_t now_in_seconds, int zone, bool is_northp) {
   // Set Header
-  etsi_its_cam_msgs::msg::GenerationDeltaTime generation_delta_time =
-      etsi_its_cam_msgs::access::getGenerationDeltaTime(cam);
-  etsi_its_cam_msgs::msg::TimestampIts t_its_estimate;
+  GenerationDeltaTime generation_delta_time = etsi_its_cam_msgs::access::getGenerationDeltaTime(cam);
+  TimestampIts t_its_estimate;
   try {
-    etsi_its_cam_msgs::access::setTimestampITS(
+    etsi_its_msgs::cdd_access::setTimestampITS(
         t_its_estimate, now_in_seconds * 1000000000ul,
         etsi_its_msgs::getLeapSecondInsertionsSince2004(now_in_seconds));  //TODO: estimated t_its hardcoded as 0.01
   } catch (const std::invalid_argument &e) {
@@ -128,7 +127,7 @@ void cam2egodata(const etsi_its_cam_msgs::msg::CAM &cam, perception_msgs::msg::E
 
   //   for(size_t i = 0; i < path_positions.size(); i++) {
 
-  //     geometry_msgs::msg::PointStamped point_stamped_utm_path_temp  = etsi_its_cam_msgs::access::getUTMPosition(path_positions[i], zone, is_northp);
+  //     geometry_msgs::msg::PointStamped point_stamped_utm_path_temp  = etsi_its_msgs::cdd_access::getUTMPosition(path_positions[i], zone, is_northp);
   //     geometry_msgs::msg::PointStamped point_stamped_path_temp;
 
   //     perception_msgs::msg::ObjectState state;
@@ -391,7 +390,7 @@ void egodata2cam(const perception_msgs::msg::EgoData &ego_data_raw, etsi_its_cam
   //     point_stamped.header = ego_data->trajectory_past[i].header;
 
   //     past_reference_points.push_back(ReferencePosition{});
-  //     etsi_its_cam_msgs::access::setFromUTMPosition(past_reference_points.back(), point_stamped, zone, is_northp);
+  //     etsi_its_msgs::cdd_access::setFromUTMPosition(past_reference_points.back(), point_stamped, zone, is_northp);
   //   }
 
   //   std::vector<PathPoint> path_points_array;
@@ -421,8 +420,40 @@ void egodata2cam(const perception_msgs::msg::EgoData &ego_data_raw, etsi_its_cam
 }
 
 void cpm2objectlist(const etsi_its_cpm_ts_msgs::msg::CollectivePerceptionMessage &collective_perception_message,
-                    perception_msgs::msg::ObjectList &objectlist, tf2_ros::Buffer &tf_buffer_,
-                    uint64_t now_in_seconds) {}
+                    perception_msgs::msg::ObjectList &object_list, tf2_ros::Buffer &tf_buffer_,
+                    uint64_t now_in_seconds) {
+  RCLCPP_INFO(rclcpp::get_logger("ad2etsi_converter_node"), "CONVERTING CPM TO Objectlist");
+
+  etsi_its_cpm_ts_msgs::msg::CollectivePerceptionMessage cpm = collective_perception_message;
+
+  // Set Header
+  object_list.header.stamp.sec = now_in_seconds;
+  object_list.header.stamp.nanosec = 0;
+  object_list.header.frame_id = "utm_32N";
+
+  // Set ObjectList
+
+  int number_of_perceived_objects = getNumberOfPerceivedObjects(cpm);
+
+  //loop through all perceived objects
+
+  for (int i = 0; i < number_of_perceived_objects; i++) {
+    perception_msgs::object_access::initializeState(object_list.objects[i], 16);  //16 for ISCACTR model
+
+    etsi_its_cpm_ts_msgs::msg::PerceivedObject object_in_cpm = getPerceivedObject(cpm, i);
+
+    // perception_msgs::access::setID(object_list.objects[i],
+    //                                getIDOfObject(object_in_cpm));
+
+    perception_msgs::object_access::setPose(object_list.objects[i], getPoseOfObject(object_in_cpm));
+
+    perception_msgs::object_access::setVelocity(object_list.objects[i], getVelocityOfObject(object_in_cpm));
+
+    perception_msgs::object_access::setAcceleration(object_list.objects[i], getAccelerationOfObject(object_in_cpm));
+
+    perception_msgs::object_access::setYawRate(object_list.objects[i], getAngularVelocityZOfObject(object_in_cpm));
+  }
+}
 
 void objectlist2cpm(const perception_msgs::msg::ObjectList &objectlist_raw,
                     etsi_its_cpm_ts_msgs::msg::CollectivePerceptionMessage &collective_perception_message,
@@ -533,11 +564,6 @@ void objectlist2cpm(const perception_msgs::msg::ObjectList &objectlist_raw,
     //set Yaw Rate of Object
     double yaw_rate = perception_msgs::object_access::getYawRate(objectlist.objects[i].state);
     ad2etsi::setAngularVelocityZOfObject(collective_perception_message, i, yaw_rate);
-
-    //size of perceived_objects
-    int objects_in_cpm = collective_perception_message.payload.cpm_containers.value.array[0]
-                             .container_data.perceived_object_container.perceived_objects.array.size();
-    RCLCPP_INFO(rclcpp::get_logger("ad2etsi_converter_node"), "Number of perceived objects in CPM: %d", objects_in_cpm);
   }
 }
 
@@ -549,95 +575,6 @@ void utmToWgs84(double utm_x, double utm_y, int zone, bool is_north, double &lat
     std::cerr << "Error: " << e.what() << std::endl;
   }
 }
-
-// /**
-//    * @brief Get the Latitude value of CollectivePerceptionMessage
-//    *
-//    * @param collective_perception_message CollectivePerceptionMessage to get the Latitude value from
-//    * @return Latitude value in degree as decimal number in WGS84
-//    */
-// inline double getLatitude(const CollectivePerceptionMessage &collective_perception_message) {
-//   return cdd::getLatitude(
-//       collective_perception_message.payload.cam_parameters.management_container.reference_position.latitude);
-// }
-
-// /**
-//    * @brief Get the Longitude value of CollectivePerceptionMessage
-//    *
-//    * @param collective_perception_message CollectivePerceptionMessage to get the Longitude value from
-//    * @return Longitude value in degree as decimal number in WGS84
-//    */
-// inline double getLongitude(const CollectivePerceptionMessage &collective_perception_message) {
-//   return cdd::getLongitude(
-//       collective_perception_message.payload.cam_parameters.management_container.reference_position.longitude);
-// }
-
-// /**
-//    * @brief Get the Altitude value of CollectivePerceptionMessage
-//    *
-//    * @param collective_perception_message CollectivePerceptionMessage to get the Altitude value from
-//    * @return Altitude value in degree as decimal number in WGS84
-//    */
-// inline double getAltitude(const CollectivePerceptionMessage &collective_perception_message) {
-//   return cdd::getAltitude(
-//       collective_perception_message.payload.cam_parameters.management_container.reference_position.altitude);
-// }
-
-// /**
-//    * @brief Get the ReferenceTime
-//    *
-//    * @param collective_perception_message CollectivePerceptionMessage to get the ReferenceTime from
-//    * @return ReferenceTime the ReferenceTime
-//    */
-// inline GenerationDeltaTime getReferenceTime(const CollectivePerceptionMessage &collective_perception_message) {
-//   return collective_perception_message.payload.cam_parameters.management_container.reference_time;
-// }
-
-// /**
-//    * @brief Get the NumberPercievedObjects
-//    *
-//    * @param collective_perception_message CollectivePerceptionMessage to get the NumberPercievedObjects from
-//    * @return NumberPercievedObjects the NumberPercievedObjects
-//    */
-// inline GenerationDeltaTime getNumberPercievedObjects(const CollectivePerceptionMessage &collective_perception_message) {
-//   return collective_perception_message.payload.cam_parameters.cpm_container.container_data.perceived_object_container
-//       .number_of_perceived_objects;
-// }
-
-// /**
-//    * @brief Get the PerceivedObjetcs
-//    *
-//    * @param collective_perception_message PerceivedObjetcs to get the PerceivedObjetcs from
-//    * @return PerceivedObjetcs the PerceivedObjetcs
-//    */
-// inline GenerationDeltaTime getPerceivedObjetcs(const CollectivePerceptionMessage &collective_perception_message) {
-//   return collective_perception_message.payload.cam_parameters.cpm_container.container_data.perceived_object_container
-//       .perceived_objects;
-// }
-
-// /**
-//    * @brief Get the ObjectID
-//    *
-//    * @param collective_perception_message ObjectID to get the ObjectID from
-//    * @return ObjectID the ObjectID
-//    */
-// inline Identifier2B getObjectID(const CollectivePerceptionMessage &collective_perception_message, size_t i) {
-//   return collective_perception_message.payload.cam_parameters.cpm_container.container_data.perceived_object_container
-//       .perceived_objects[i]
-//       .object_id;
-// }
-
-// /**
-//    * @brief Get the LongitudeOfObject
-//    *
-//    * @param collective_perception_message LongitudeOfObject to get the LongitudeOfObject from
-//    * @return LongitudeOfObject the LongitudeOfObject
-//    */
-// inline Identifier2B getLongitudeOfObject(const CollectivePerceptionMessage &collective_perception_message, size_t i) {
-//   return collective_perception_message.payload.cam_parameters.cpm_container.container_data.perceived_object_container
-//       .perceived_objects[i]
-//       .position.x_coordinate.value;
-// }
 
 void setNumberOfPerceivedObjects(etsi_its_cpm_ts_msgs::msg::CollectivePerceptionMessage &collective_perception_message,
                                  uint8_t number) {
@@ -681,12 +618,12 @@ void setObjectID(etsi_its_cpm_ts_msgs::msg::CollectivePerceptionMessage &collect
     etsi_its_cpm_ts_msgs::msg::WrappedCpmContainer newContainer;
     collective_perception_message.payload.cpm_containers.value.array.push_back(newContainer);
   }
-  if (collective_perception_message.payload.cpm_containers.value.array[0]
-          .container_data.perceived_object_container.perceived_objects.array.size() == 0) {
-    etsi_its_cpm_ts_msgs::msg::PerceivedObject newPerceivedObject;
-    collective_perception_message.payload.cpm_containers.value.array[0]
-        .container_data.perceived_object_container.perceived_objects.array.push_back(newPerceivedObject);
-  }
+  // if (collective_perception_message.payload.cpm_containers.value.array[0]
+  // .container_data.perceived_object_container.perceived_objects.array.size() == 0) {
+  etsi_its_cpm_ts_msgs::msg::PerceivedObject newPerceivedObject;
+  collective_perception_message.payload.cpm_containers.value.array[0]
+      .container_data.perceived_object_container.perceived_objects.array.push_back(newPerceivedObject);
+  // }
   collective_perception_message.payload.cpm_containers.value.array[0]
       .container_data.perceived_object_container.perceived_objects.array[number_of_object]
       .object_id.value = value;
@@ -961,6 +898,111 @@ inline void setZAngleOfObject(etsi_its_cpm_ts_msgs::msg::CollectivePerceptionMes
   collective_perception_message.payload.cpm_containers.value.array[0]
       .container_data.perceived_object_container.perceived_objects.array[number_of_object]
       .angles.z_angle.value.value = angle;
+}
+
+inline int getNumberOfPerceivedObjects(
+    etsi_its_cpm_ts_msgs::msg::CollectivePerceptionMessage &collective_perception_message) {
+  int number = collective_perception_message.payload.cpm_containers.value.array[0]
+                   .container_data.perceived_object_container.number_of_perceived_objects.value;
+  return number;
+}
+
+inline int getIDOfObject(etsi_its_cpm_ts_msgs::msg::PerceivedObject &object) {
+  int id = object.object_id.value;
+  return id;
+}
+
+inline etsi_its_cpm_ts_msgs::msg::PerceivedObject getPerceivedObject(
+    etsi_its_cpm_ts_msgs::msg::CollectivePerceptionMessage &collective_perception_message, int number_of_object) {
+  return collective_perception_message.payload.cpm_containers.value.array[0]
+      .container_data.perceived_object_container.perceived_objects.array[number_of_object];
+}
+
+inline geometry_msgs::msg::Pose getPoseOfObject(etsi_its_cpm_ts_msgs::msg::PerceivedObject &object) {
+  geometry_msgs::msg::Pose pose;
+  pose.position = getPositionOfObject(object);
+  pose.orientation = getOrientationOfObject(object);
+  return pose;
+}
+
+inline geometry_msgs::msg::Point getPositionOfObject(etsi_its_cpm_ts_msgs::msg::PerceivedObject &object) {
+  geometry_msgs::msg::Point point;
+  point.x = getLatitudeOfObject(object);
+  point.y = getLongitudeOfObject(object);
+  point.z = getAltitudeOfObject(object);
+  return point;
+}
+
+inline double getLatitudeOfObject(etsi_its_cpm_ts_msgs::msg::PerceivedObject &object) {
+  double latitude = object.position.x_coordinate.value.value / 100.0;
+  return latitude;
+}
+
+inline double getLongitudeOfObject(etsi_its_cpm_ts_msgs::msg::PerceivedObject &object) {
+  double longitude = object.position.y_coordinate.value.value / 100.0;
+  return longitude;
+}
+
+inline double getAltitudeOfObject(etsi_its_cpm_ts_msgs::msg::PerceivedObject &object) {
+  double altitude = object.position.z_coordinate.value.value / 100.0;
+  return altitude;
+}
+
+inline geometry_msgs::msg::Quaternion getOrientationOfObject(etsi_its_cpm_ts_msgs::msg::PerceivedObject &object) {
+  geometry_msgs::msg::Quaternion q;
+
+  double yaw = getYawOfObject(object);
+  double pitch = getPitchOfObject(object);
+  double roll = getRollOfObject(object);
+
+  yaw = yaw * M_PI / 180;
+  pitch = pitch * M_PI / 180;
+  roll = roll * M_PI / 180;
+
+  // Abbreviations for the various angular functions
+  double cy = cos(yaw * 0.5);
+  double sy = sin(yaw * 0.5);
+  double cp = cos(pitch * 0.5);
+  double sp = sin(pitch * 0.5);
+  double cr = cos(roll * 0.5);
+  double sr = sin(roll * 0.5);
+
+  q.w = cy * cp * cr + sy * sp * sr;
+  q.x = cy * cp * sr - sy * sp * cr;
+  q.y = sy * cp * sr + cy * sp * cr;
+  q.z = sy * cp * cr - cy * sp * sr;
+  return q;
+}
+
+inline double getYawOfObject(etsi_its_cpm_ts_msgs::msg::PerceivedObject &object) {
+  double yaw = object.angles.z_angle.value.value / 100.0;
+  return yaw;
+}
+
+inline double getPitchOfObject(etsi_its_cpm_ts_msgs::msg::PerceivedObject &object) {
+  double pitch = object.angles.y_angle.value.value / 100.0;
+  return pitch;
+}
+
+inline double getRollOfObject(etsi_its_cpm_ts_msgs::msg::PerceivedObject &object) {
+  double roll = object.angles.x_angle.value.value / 100.0;
+  return roll;
+}
+
+inline geometry_msgs::msg::Vector3 getVelocityOfObject(etsi_its_cpm_ts_msgs::msg::PerceivedObject &object) {
+  geometry_msgs::msg::Vector3 velocity;
+  velocity.x = object.velocity.cartesian_velocity.x_velocity.value.value;
+  velocity.y = object.velocity.cartesian_velocity.y_velocity.value.value;
+  velocity.z = object.velocity.cartesian_velocity.z_velocity.value.value;
+  return velocity;
+}
+
+inline geometry_msgs::msg::Vector3 getAccelerationOfObject(etsi_its_cpm_ts_msgs::msg::PerceivedObject &object) {
+  geometry_msgs::msg::Vector3 acceleration;
+  acceleration.x = object.acceleration.cartesian_acceleration.x_acceleration.value.value;
+  acceleration.y = object.acceleration.cartesian_acceleration.y_acceleration.value.value;
+  acceleration.z = object.acceleration.cartesian_acceleration.z_acceleration.value.value;
+  return acceleration;
 }
 
 }  // namespace ad2etsi

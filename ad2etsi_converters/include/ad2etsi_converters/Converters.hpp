@@ -12,6 +12,9 @@
 #include <perception_msgs/msg/object_list.hpp>
 #include <tf2_perception_msgs/tf2_perception_msgs.hpp>
 #include <vector>
+#include <tf2/LinearMath/Quaternion.h>
+#include <tf2_geometry_msgs/tf2_geometry_msgs.h>
+#include <geometry_msgs/msg/quaternion.hpp>
 
 namespace ad2etsi {
 
@@ -82,11 +85,45 @@ void setMessageID(etsi_its_cpm_ts_msgs::msg::CollectivePerceptionMessage &collec
 void setStationID(etsi_its_cpm_ts_msgs::msg::CollectivePerceptionMessage &collective_perception_message,
                   int station_id);
 
-void setZAngleOfObject(etsi_its_cpm_ts_msgs::msg::CollectivePerceptionMessage &collective_perception_message, int number_of_object,
-                       double z_angle);
+void setZAngleOfObject(etsi_its_cpm_ts_msgs::msg::CollectivePerceptionMessage &collective_perception_message,
+                       int number_of_object, double z_angle);
 
 // void setSteeringWheelAngle(etsi_its_cpm_ts_msgs::msg::CollectivePerceptionMessage &collective_perception_message,
 //                            int number_of_object, double steering_wheel_angle);
+
+//setters
+
+etsi_its_cpm_ts_msgs::msg::PerceivedObject getPerceivedObject(
+    etsi_its_cpm_ts_msgs::msg::CollectivePerceptionMessage &collective_perception_message, int number_of_object);
+
+int getIDOfObject(etsi_its_cpm_ts_msgs::msg::PerceivedObject &object);
+int getNumberOfPerceivedObjects(etsi_its_cpm_ts_msgs::msg::CollectivePerceptionMessage &collective_perception_message);
+
+double getHightOfObject(etsi_its_cpm_ts_msgs::msg::PerceivedObject &object);
+double getWidthOfObject(etsi_its_cpm_ts_msgs::msg::PerceivedObject &object);
+double getLengthOfObject(etsi_its_cpm_ts_msgs::msg::PerceivedObject &object);
+
+double getAngularVelocityZOfObject(etsi_its_cpm_ts_msgs::msg::PerceivedObject &object);
+
+geometry_msgs::msg::Pose getPoseOfObject(etsi_its_cpm_ts_msgs::msg::PerceivedObject &object);
+geometry_msgs::msg::Point getPositionOfObject(etsi_its_cpm_ts_msgs::msg::PerceivedObject &object);
+double getAltitudeOfObject(etsi_its_cpm_ts_msgs::msg::PerceivedObject &object);
+double getLongitudeOfObject(etsi_its_cpm_ts_msgs::msg::PerceivedObject &object);
+double getLatitudeOfObject(etsi_its_cpm_ts_msgs::msg::PerceivedObject &object);
+geometry_msgs::msg::Quaternion getOrientationOfObject(etsi_its_cpm_ts_msgs::msg::PerceivedObject &object);
+double getYawOfObject(etsi_its_cpm_ts_msgs::msg::PerceivedObject &object);
+double getPitchOfObject(etsi_its_cpm_ts_msgs::msg::PerceivedObject &object);
+double getRollOfObject(etsi_its_cpm_ts_msgs::msg::PerceivedObject &object);
+
+geometry_msgs::msg::Vector3 getAccelerationOfObject(etsi_its_cpm_ts_msgs::msg::PerceivedObject &object);
+geometry_msgs::msg::Vector3 getVelocityOfObject(etsi_its_cpm_ts_msgs::msg::PerceivedObject &object);
+
+geometry_msgs::msg::Pose getReferencePose(
+    etsi_its_cpm_ts_msgs::msg::CollectivePerceptionMessage &collective_perception_message);
+geometry_msgs::msg::Point getReferencePosition(
+    etsi_its_cpm_ts_msgs::msg::CollectivePerceptionMessage &collective_perception_message);
+geometry_msgs::msg::Quaternion getReferenceOrientation(
+    etsi_its_cpm_ts_msgs::msg::CollectivePerceptionMessage &collective_perception_message);
 
 using st = etsi_its_cam_msgs::msg::StationType;
 using oc = perception_msgs::msg::ObjectClassification;
