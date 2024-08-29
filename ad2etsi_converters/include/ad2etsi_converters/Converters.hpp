@@ -2,16 +2,16 @@
 
 #include <tf2_ros/buffer.h>
 #include <tf2_ros/transform_listener.h>
+#include <GeographicLib/Geodesic.hpp>
+#include <GeographicLib/UTMUPS.hpp>
 #include <etsi_its_cam_msgs/msg/cam.hpp>
 #include <etsi_its_cpm_ts_msgs/msg/collective_perception_message.hpp>
 #include <etsi_its_cpm_ts_msgs/msg/wrapped_cpm_container.hpp>
+#include <iostream>
 #include <perception_msgs/msg/ego_data.hpp>
 #include <perception_msgs/msg/object_list.hpp>
 #include <tf2_perception_msgs/tf2_perception_msgs.hpp>
 #include <vector>
-#include <iostream>
-#include <GeographicLib/UTMUPS.hpp>
-#include <GeographicLib/Geodesic.hpp>
 
 namespace ad2etsi {
 
@@ -71,10 +71,22 @@ void setLengthOfObject(etsi_its_cpm_ts_msgs::msg::CollectivePerceptionMessage &c
                        double length);
 
 void setReferencePosition(etsi_its_cpm_ts_msgs::msg::CollectivePerceptionMessage &collective_perception_message,
-                          geometry_msgs::msg::Point point);    
+                          geometry_msgs::msg::Point point);
 
 void setReferencePitchAngle(etsi_its_cpm_ts_msgs::msg::CollectivePerceptionMessage &collective_perception_message,
-                                 double pitch);                                   
+                            double pitch);
+
+void setMessageID(etsi_its_cpm_ts_msgs::msg::CollectivePerceptionMessage &collective_perception_message,
+                  int message_id);
+
+void setStationID(etsi_its_cpm_ts_msgs::msg::CollectivePerceptionMessage &collective_perception_message,
+                  int station_id);
+
+void setZAngleOfObject(etsi_its_cpm_ts_msgs::msg::CollectivePerceptionMessage &collective_perception_message, int number_of_object,
+                       double z_angle);
+
+// void setSteeringWheelAngle(etsi_its_cpm_ts_msgs::msg::CollectivePerceptionMessage &collective_perception_message,
+//                            int number_of_object, double steering_wheel_angle);
 
 using st = etsi_its_cam_msgs::msg::StationType;
 using oc = perception_msgs::msg::ObjectClassification;

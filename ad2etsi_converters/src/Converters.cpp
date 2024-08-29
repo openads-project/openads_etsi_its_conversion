@@ -429,6 +429,12 @@ void objectlist2cpm(const perception_msgs::msg::ObjectList &objectlist_raw,
                     tf2_ros::Buffer &tf_buffer_, int zone, bool is_northp) {
   RCLCPP_INFO(rclcpp::get_logger("ad2etsi_converter_node"), "CONVERTING Objectlist TO CPM");
 
+  int message_id = 14;  //14 is the message id for the collective perception message
+  setMessageID(collective_perception_message, message_id);
+
+  int station_id = 1;
+  setStationID(collective_perception_message, station_id);
+
   perception_msgs::msg::ObjectList objectlist = objectlist_raw;
 
   geometry_msgs::msg::TransformStamped tf;
@@ -438,55 +444,49 @@ void objectlist2cpm(const perception_msgs::msg::ObjectList &objectlist_raw,
   reference_pose.position.x = 0;
   reference_pose.position.y = 0;
   reference_pose.position.z = 0;
-  reference_pose.orientation.x = 0;
-  reference_pose.orientation.y = 0;
-  reference_pose.orientation.z = 0;
-  reference_pose.orientation.w = 1;
 
   std::string header_string = objectlist.header.frame_id;
 
   RCLCPP_INFO(rclcpp::get_logger("ad2etsi_converter_node"), "Object list frameID: %s", header_string.c_str());
 
-  // try {
-  //   tf = tf_buffer_.lookupTransform(header_string, "utm_32N", objectlist.header.stamp,
-  //                                   rclcpp::Duration::from_seconds(0.01));
-  //   tf2::doTransform(objectlist, objectlist, tf);
-  // } catch (const tf2::TransformException &ex) {
-  //   RCLCPP_ERROR_STREAM(rclcpp::get_logger("ad2etsi_converter_node"),
-  //                       "O->CPM: Could not transform map to utm_32N: " << ex.what());
-  //   return;
-  // }
+  try {
+    tf = tf_buffer_.lookupTransform(header_string, "utm_32N", objectlist.header.stamp,
+                                    rclcpp::Duration::from_seconds(0.01));
+    tf2::doTransform(objectlist, objectlist, tf);
+  } catch (const tf2::TransformException &ex) {
+    RCLCPP_ERROR_STREAM(rclcpp::get_logger("ad2etsi_converter_node"),
+                        "O->CPM: Could not transform map to utm_32N: " << ex.what());
+    return;
+  }
 
-  // try {
-  //   tf = tf_buffer_.lookupTransform(header_string, "utm_32N", objectlist.header.stamp,
-  //                                   rclcpp::Duration::from_seconds(0.01));
-  //   tf2::doTransform(reference_pose, reference_pose, tf);
-  // } catch (const tf2::TransformException &ex) {
-  //   RCLCPP_ERROR_STREAM(rclcpp::get_logger("ad2etsi_converter_node"),
-  //                       "O->CPM: Could not transform map to utm_32N: " << ex.what());
-  //   return;
-  // }
+  try {
+    tf = tf_buffer_.lookupTransform(header_string, "utm_32N", objectlist.header.stamp,
+                                    rclcpp::Duration::from_seconds(0.01));
+    tf2::doTransform(reference_pose, reference_pose, tf);
+  } catch (const tf2::TransformException &ex) {
+    RCLCPP_ERROR_STREAM(rclcpp::get_logger("ad2etsi_converter_node"),
+                        "O->CPM: Could not transform map to utm_32N: " << ex.what());
+    return;
+  }
 
   // transform utm_32N to wgs84
   bool is_north = true;  // Northern hemisphere
+  zone = 32;
 
   double lat, lon;
+
   utmToWgs84(reference_pose.position.x, reference_pose.position.y, zone, is_north, lat, lon);
 
   reference_pose.position.x = lon;
   reference_pose.position.y = lat;
 
-  // get pitch angle from reference pose quaternion
-  double roll, pitch, yaw;
-  tf2::Quaternion q(reference_pose.orientation.x, reference_pose.orientation.y, reference_pose.orientation.z,
-                    reference_pose.orientation.w);
-  tf2::Matrix3x3 m(q);
-  m.getRPY(roll, pitch, yaw);
+  //log the reference position
+  RCLCPP_INFO(rclcpp::get_logger("ad2etsi_converter_node"), "Reference Position: %f, %f", reference_pose.position.x,
+              reference_pose.position.y);
 
-  RCLCPP_INFO(rclcpp::get_logger("ad2etsi_converter_node"), "Yaw: %f", yaw);
+  RCLCPP_INFO(rclcpp::get_logger("ad2etsi_converter_node"), "Zone: %d", zone);
 
   setReferencePosition(collective_perception_message, reference_pose.position);
-  setReferencePitchAngle(collective_perception_message, pitch);
 
   // Set number of perceived objects
   uint8_t number_of_perceived_objects = objectlist.objects.size();
@@ -514,8 +514,8 @@ void objectlist2cpm(const perception_msgs::msg::ObjectList &objectlist_raw,
     ad2etsi::setAccelerationOfObject(collective_perception_message, i, acceleration);
 
     // Set Yaw of Object
-    // double yaw = perception_msgs::object_access::getYaw(objectlist.objects[i].state);
-    // ad2etsi::setAngularVelocityZOfObject(collective_perception_message, i, yaw);
+    double yaw = perception_msgs::object_access::getYaw(objectlist.objects[i].state);
+    ad2etsi::setZAngleOfObject(collective_perception_message, i, yaw);
 
     // Set Dimensions of Object
     // Set Width of Object
@@ -533,6 +533,11 @@ void objectlist2cpm(const perception_msgs::msg::ObjectList &objectlist_raw,
     //set Yaw Rate of Object
     double yaw_rate = perception_msgs::object_access::getYawRate(objectlist.objects[i].state);
     ad2etsi::setAngularVelocityZOfObject(collective_perception_message, i, yaw_rate);
+
+    //size of perceived_objects
+    int objects_in_cpm = collective_perception_message.payload.cpm_containers.value.array[0]
+                             .container_data.perceived_object_container.perceived_objects.array.size();
+    RCLCPP_INFO(rclcpp::get_logger("ad2etsi_converter_node"), "Number of perceived objects in CPM: %d", objects_in_cpm);
   }
 }
 
@@ -634,18 +639,6 @@ void utmToWgs84(double utm_x, double utm_y, int zone, bool is_north, double &lat
 //       .position.x_coordinate.value;
 // }
 
-/**
-   * @brief Set the number of perceived objects
-   *
-   * @param collective_perception_message CollectivePerceptionMessage to set the number of perceived objects
-   */
-// void setNumberOfPerceivedObjects(etsi_its_cpm_ts_msgs::msg::CollectivePerceptionMessage &collective_perception_message,
-//                                  uint8_t number) {
-//   std::vector<etsi_its_cpm_ts_msgs::msg::WrappedCpmContainer> array;
-//   collective_perception_message.payload.cpm_containers.value.array[0]
-//       .container_data.perceived_object_container.number_of_perceived_objects.value = number;
-// }
-
 void setNumberOfPerceivedObjects(etsi_its_cpm_ts_msgs::msg::CollectivePerceptionMessage &collective_perception_message,
                                  uint8_t number) {
   // Ensure the array has at least one element.
@@ -717,17 +710,17 @@ inline void setPositionOfObject(etsi_its_cpm_ts_msgs::msg::CollectivePerceptionM
         .container_data.perceived_object_container.perceived_objects.array.push_back(newPerceivedObject);
   }
 
-  int32_t x = point.x * 10000000;
+  int32_t x = point.x * 100;
   collective_perception_message.payload.cpm_containers.value.array[0]
       .container_data.perceived_object_container.perceived_objects.array[number_of_object]
       .position.x_coordinate.value.value = x;
 
-  int32_t y = point.y * 10000000;
+  int32_t y = point.y * 100;
   collective_perception_message.payload.cpm_containers.value.array[0]
       .container_data.perceived_object_container.perceived_objects.array[number_of_object]
       .position.y_coordinate.value.value = y;
 
-  int32_t z = point.z * 10000000;
+  int32_t z = point.z * 100;
   collective_perception_message.payload.cpm_containers.value.array[0]
       .container_data.perceived_object_container.perceived_objects.array[number_of_object]
       .position.z_coordinate.value.value = z;
@@ -832,12 +825,12 @@ inline void setWidthOfObject(etsi_its_cpm_ts_msgs::msg::CollectivePerceptionMess
     etsi_its_cpm_ts_msgs::msg::WrappedCpmContainer newContainer;
     collective_perception_message.payload.cpm_containers.value.array.push_back(newContainer);
   }
-  // if (collective_perception_message.payload.cpm_containers.value.array[0]
-  //        .container_data.perceived_object_container.perceived_objects.array.size() == 0) {
-  etsi_its_cpm_ts_msgs::msg::PerceivedObject newPerceivedObject;
-  collective_perception_message.payload.cpm_containers.value.array[0]
-      .container_data.perceived_object_container.perceived_objects.array.push_back(newPerceivedObject);
-  // }
+  if (collective_perception_message.payload.cpm_containers.value.array[0]
+          .container_data.perceived_object_container.perceived_objects.array.size() == 0) {
+    etsi_its_cpm_ts_msgs::msg::PerceivedObject newPerceivedObject;
+    collective_perception_message.payload.cpm_containers.value.array[0]
+        .container_data.perceived_object_container.perceived_objects.array.push_back(newPerceivedObject);
+  }
   collective_perception_message.payload.cpm_containers.value.array[0]
       .container_data.perceived_object_container.perceived_objects.array[number_of_object]
       .object_dimension_x.value.value = width_val;
@@ -920,6 +913,54 @@ inline void setReferencePitchAngle(
   }
   collective_perception_message.payload.cpm_containers.value.array[0]
       .container_data.originating_vehicle_container.pitch_angle.value.value = pitch_val;
+}
+
+/**
+   * @brief Set the MessageID of the CollectivePerceptionMessage
+   *
+   * @param collective_perception_message CollectivePerceptionMessage to set the MessageID of the CollectivePerceptionMessage
+   */
+inline void setMessageID(etsi_its_cpm_ts_msgs::msg::CollectivePerceptionMessage &collective_perception_message,
+                         int message_id) {
+  uint8_t message_id_val = message_id;
+
+  collective_perception_message.header.message_id.value = message_id_val;
+}
+
+/**
+   * @brief Set the StationID of the CollectivePerceptionMessage
+   *
+   * @param collective_perception_message CollectivePerceptionMessage to set the StationID of the CollectivePerceptionMessage
+   */
+inline void setStationID(etsi_its_cpm_ts_msgs::msg::CollectivePerceptionMessage &collective_perception_message,
+                         int station_id) {
+  uint8_t station_id_val = station_id;
+
+  collective_perception_message.header.station_id.value = station_id_val;
+}
+
+/**
+   * @brief Set the Z Angle of Object of the CollectivePerceptionMessage
+   *
+   * @param collective_perception_message CollectivePerceptionMessage to set the Z Angle of Object of the CollectivePerceptionMessage
+   */
+inline void setZAngleOfObject(etsi_its_cpm_ts_msgs::msg::CollectivePerceptionMessage &collective_perception_message,
+                              int number_of_object, double z_angle) {
+  int16_t angle = z_angle * 100;
+
+  if (collective_perception_message.payload.cpm_containers.value.array.size() == 0) {
+    etsi_its_cpm_ts_msgs::msg::WrappedCpmContainer newContainer;
+    collective_perception_message.payload.cpm_containers.value.array.push_back(newContainer);
+  }
+  if (collective_perception_message.payload.cpm_containers.value.array[0]
+          .container_data.perceived_object_container.perceived_objects.array.size() == 0) {
+    etsi_its_cpm_ts_msgs::msg::PerceivedObject newPerceivedObject;
+    collective_perception_message.payload.cpm_containers.value.array[0]
+        .container_data.perceived_object_container.perceived_objects.array.push_back(newPerceivedObject);
+  }
+  collective_perception_message.payload.cpm_containers.value.array[0]
+      .container_data.perceived_object_container.perceived_objects.array[number_of_object]
+      .angles.z_angle.value.value = angle;
 }
 
 }  // namespace ad2etsi
