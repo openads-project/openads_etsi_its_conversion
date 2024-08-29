@@ -71,7 +71,10 @@ void setLengthOfObject(etsi_its_cpm_ts_msgs::msg::CollectivePerceptionMessage &c
                        double length);
 
 void setReferencePosition(etsi_its_cpm_ts_msgs::msg::CollectivePerceptionMessage &collective_perception_message,
-                          geometry_msgs::msg::PointStamped point_stamped);                      
+                          geometry_msgs::msg::Point point);    
+
+void setReferencePitchAngle(etsi_its_cpm_ts_msgs::msg::CollectivePerceptionMessage &collective_perception_message,
+                                 double pitch);                                   
 
 using st = etsi_its_cam_msgs::msg::StationType;
 using oc = perception_msgs::msg::ObjectClassification;
