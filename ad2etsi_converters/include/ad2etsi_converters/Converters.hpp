@@ -14,6 +14,9 @@ namespace ad2etsi {
 
 std::vector<etsi_its_cpm_ts_msgs::msg::WrappedCpmContainer> array;
 
+etsi_its_cpm_ts_msgs::msg::WrappedCpmContainer newContainer;
+etsi_its_cpm_ts_msgs::msg::PerceivedObject newPerceivedObject;
+
 // Convert cam to egoData, which will be in utm_32N or another UTM zone specified by parameters
 void cam2egodata(const etsi_its_cam_msgs::msg::CAM &cam, perception_msgs::msg::EgoData &ego_data,
                  uint64_t now_in_seconds, int zone = 32, bool is_northp = true);
@@ -33,7 +36,7 @@ void objectlist2cpm(const perception_msgs::msg::ObjectList &object_list,
                     tf2_ros::Buffer &tf_buffer_, int zone = 32, bool is_northp = true);
 
 void setObjectID(etsi_its_cpm_ts_msgs::msg::CollectivePerceptionMessage &collective_perception_message, int i,
-                 int object_id);
+                 uint8_t object_id);
 
 void setContainerID(etsi_its_cpm_ts_msgs::msg::CollectivePerceptionMessage &collective_perception_message,
                     const uint8_t container_id);

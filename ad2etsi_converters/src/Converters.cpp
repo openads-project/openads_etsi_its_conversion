@@ -470,54 +470,59 @@ void objectlist2cpm(const perception_msgs::msg::ObjectList &objectlist_raw,
   RCLCPP_INFO(rclcpp::get_logger("ad2etsi_converter_node"), "2");
 
   // set cpm_container ID
-  const uint8_t container_id = 0;
-  // ad2etsi::setContainerID(collective_perception_message, container_id);
+  const uint8_t container_id = 11;
+  ad2etsi::setContainerID(collective_perception_message, container_id);
   RCLCPP_DEBUG_STREAM(rclcpp::get_logger("ad2etsi_converter_node"), "CPM->O: Container ID: ");
 
   RCLCPP_INFO(rclcpp::get_logger("ad2etsi_converter_node"), "3");
 
   // Set number of perceived objects
   uint8_t number_of_perceived_objects = objectlist.objects.size();
+
+  //write a RCLCPP_INFO that shows the number of perceived objects
+  RCLCPP_INFO(rclcpp::get_logger("ad2etsi_converter_node"), "Number of perceived objects: %d",
+              number_of_perceived_objects);
+
   setNumberOfPerceivedObjects(collective_perception_message, number_of_perceived_objects);
 
   RCLCPP_INFO(rclcpp::get_logger("ad2etsi_converter_node"), "4");
 
   // for loop for each object in objectlist to set the perceived objects
 
-  for (size_t i = 0; i < objectlist.objects.size(); i++) {
+  for (int i = 0; i < objectlist_raw.objects.size(); i++) {
     // Set ObjectID
-    int object_id = objectlist.objects[i].id;
+    int object_id = objectlist_raw.objects[i].id;
     ad2etsi::setObjectID(collective_perception_message, i, object_id);
 
     // Set Position of Object
-    geometry_msgs::msg::Point point = perception_msgs::object_access::getPosition(objectlist.objects[i].state);
+    geometry_msgs::msg::Point point = perception_msgs::object_access::getPosition(objectlist_raw.objects[i].state);
     ad2etsi::setPositionOfObject(collective_perception_message, i, point);
 
-    // Set Velocity of Object
-    geometry_msgs::msg::Vector3 velocity = perception_msgs::object_access::getVelocity(objectlist.objects[i].state);
-    ad2etsi::setVelocityOfObject(collective_perception_message, i, velocity);
+    // // Set Velocity of Object
+    // geometry_msgs::msg::Vector3 velocity = perception_msgs::object_access::getVelocity(objectlist_raw.objects[i].state);
+    // ad2etsi::setVelocityOfObject(collective_perception_message, i, velocity);
 
-    // Set Acceleration of Object
-    geometry_msgs::msg::Vector3 acceleration =
-        perception_msgs::object_access::getAcceleration(objectlist.objects[i].state);
-    ad2etsi::setAccelerationOfObject(collective_perception_message, i, acceleration);
+    // // Set Acceleration of Object
+    // geometry_msgs::msg::Vector3 acceleration =
+    //     perception_msgs::object_access::getAcceleration(objectlist_raw.objects[i].state);
+    // ad2etsi::setAccelerationOfObject(collective_perception_message, i, acceleration);
 
-    // Set Yaw of Object
-    double yaw = perception_msgs::object_access::getYaw(objectlist.objects[i].state);
-    ad2etsi::setAngularVelocityZOfObject(collective_perception_message, i, yaw);
+    // // Set Yaw of Object
+    // double yaw = perception_msgs::object_access::getYaw(objectlist_raw.objects[i].state);
+    // ad2etsi::setAngularVelocityZOfObject(collective_perception_message, i, yaw);
 
-    // Set Dimensions of Object
-    // Set Width of Object
-    double width = perception_msgs::object_access::getWidth(objectlist.objects[i].state);
-    ad2etsi::setWidthOfObject(collective_perception_message, i, width);
+    // // Set Dimensions of Object
+    // // Set Width of Object
+    // double width = perception_msgs::object_access::getWidth(objectlist_raw.objects[i].state);
+    // ad2etsi::setWidthOfObject(collective_perception_message, i, width);
 
-    // Set Length of Object
-    double length = perception_msgs::object_access::getLength(objectlist.objects[i].state);
-    ad2etsi::setLengthOfObject(collective_perception_message, i, length);
+    // // Set Length of Object
+    // double length = perception_msgs::object_access::getLength(objectlist_raw.objects[i].state);
+    // ad2etsi::setLengthOfObject(collective_perception_message, i, length);
 
-    //set Height of Object
-    double height = perception_msgs::object_access::getHeight(objectlist.objects[i].state);
-    ad2etsi::setHeightOfObject(collective_perception_message, i, height);
+    // //set Height of Object
+    // double height = perception_msgs::object_access::getHeight(objectlist_raw.objects[i].state);
+    // ad2etsi::setHeightOfObject(collective_perception_message, i, height);
   }
 }
 
@@ -643,6 +648,12 @@ void setNumberOfPerceivedObjects(etsi_its_cpm_ts_msgs::msg::CollectivePerception
    */
 void setContainerID(etsi_its_cpm_ts_msgs::msg::CollectivePerceptionMessage &collective_perception_message,
                     const uint8_t container_id) {
+  // Ensure the array has at least one element.
+  if (collective_perception_message.payload.cpm_containers.value.array.size() == 0) {
+    // Assuming `WrappedCpmContainer` has a default constructor.
+    etsi_its_cpm_ts_msgs::msg::WrappedCpmContainer newContainer;
+    collective_perception_message.payload.cpm_containers.value.array.push_back(newContainer);
+  }
   collective_perception_message.payload.cpm_containers.value.array[0].container_id.value = container_id;
 }
 
@@ -651,8 +662,19 @@ void setContainerID(etsi_its_cpm_ts_msgs::msg::CollectivePerceptionMessage &coll
    *
    * @param collective_perception_message CollectivePerceptionMessage to set the ObjectID
    */
-inline void setObjectID(etsi_its_cpm_ts_msgs::msg::CollectivePerceptionMessage &collective_perception_message,
-                        int number_of_object, int value) {
+
+void setObjectID(etsi_its_cpm_ts_msgs::msg::CollectivePerceptionMessage &collective_perception_message,
+                 int number_of_object, uint8_t value) {
+  if (collective_perception_message.payload.cpm_containers.value.array.size() == 0) {
+    etsi_its_cpm_ts_msgs::msg::WrappedCpmContainer newContainer;
+    collective_perception_message.payload.cpm_containers.value.array.push_back(newContainer);
+  }
+  if (collective_perception_message.payload.cpm_containers.value.array[0]
+          .container_data.perceived_object_container.perceived_objects.array.size() == 0) {
+    etsi_its_cpm_ts_msgs::msg::PerceivedObject newPerceivedObject;
+    collective_perception_message.payload.cpm_containers.value.array[0]
+        .container_data.perceived_object_container.perceived_objects.array.push_back(newPerceivedObject);
+  }
   collective_perception_message.payload.cpm_containers.value.array[0]
       .container_data.perceived_object_container.perceived_objects.array[number_of_object]
       .object_id.value = value;
@@ -665,17 +687,31 @@ inline void setObjectID(etsi_its_cpm_ts_msgs::msg::CollectivePerceptionMessage &
    */
 inline void setPositionOfObject(etsi_its_cpm_ts_msgs::msg::CollectivePerceptionMessage &collective_perception_message,
                                 int number_of_object, geometry_msgs::msg::Point point) {
-  collective_perception_message.payload.cpm_containers.value.array[0]
-      .container_data.perceived_object_container.perceived_objects.array[number_of_object]
-      .position.x_coordinate.value.value = point.x;
+  if (collective_perception_message.payload.cpm_containers.value.array.size() == 0) {
+    etsi_its_cpm_ts_msgs::msg::WrappedCpmContainer newContainer;
+    collective_perception_message.payload.cpm_containers.value.array.push_back(newContainer);
+  }
+  if (collective_perception_message.payload.cpm_containers.value.array[0]
+          .container_data.perceived_object_container.perceived_objects.array.size() == 0) {
+    etsi_its_cpm_ts_msgs::msg::PerceivedObject newPerceivedObject;
+    collective_perception_message.payload.cpm_containers.value.array[0]
+        .container_data.perceived_object_container.perceived_objects.array.push_back(newPerceivedObject);
+  }
 
+  int32_t x = point.x * 10000000;
   collective_perception_message.payload.cpm_containers.value.array[0]
       .container_data.perceived_object_container.perceived_objects.array[number_of_object]
-      .position.y_coordinate.value.value = point.y;
+      .position.x_coordinate.value.value = x;
 
+  int32_t y = point.y * 10000000;
   collective_perception_message.payload.cpm_containers.value.array[0]
       .container_data.perceived_object_container.perceived_objects.array[number_of_object]
-      .position.z_coordinate.value.value = point.z;
+      .position.y_coordinate.value.value = y;
+
+  int32_t z = point.z * 10000000;
+  collective_perception_message.payload.cpm_containers.value.array[0]
+      .container_data.perceived_object_container.perceived_objects.array[number_of_object]
+      .position.z_coordinate.value.value = z;
 }
 
 /**
@@ -685,6 +721,16 @@ inline void setPositionOfObject(etsi_its_cpm_ts_msgs::msg::CollectivePerceptionM
    */
 inline void setVelocityOfObject(etsi_its_cpm_ts_msgs::msg::CollectivePerceptionMessage &collective_perception_message,
                                 int number_of_object, geometry_msgs::msg::Vector3 velocity) {
+  if (collective_perception_message.payload.cpm_containers.value.array.size() == 0) {
+    etsi_its_cpm_ts_msgs::msg::WrappedCpmContainer newContainer;
+    collective_perception_message.payload.cpm_containers.value.array.push_back(newContainer);
+  }
+  if (collective_perception_message.payload.cpm_containers.value.array[0]
+          .container_data.perceived_object_container.perceived_objects.array.size() == 0) {
+    etsi_its_cpm_ts_msgs::msg::PerceivedObject newPerceivedObject;
+    collective_perception_message.payload.cpm_containers.value.array[0]
+        .container_data.perceived_object_container.perceived_objects.array.push_back(newPerceivedObject);
+  }
   collective_perception_message.payload.cpm_containers.value.array[0]
       .container_data.perceived_object_container.perceived_objects.array[number_of_object]
       .velocity.cartesian_velocity.x_velocity.value.value = velocity.x;
@@ -706,6 +752,16 @@ inline void setVelocityOfObject(etsi_its_cpm_ts_msgs::msg::CollectivePerceptionM
 inline void setAccelerationOfObject(
     etsi_its_cpm_ts_msgs::msg::CollectivePerceptionMessage &collective_perception_message, int number_of_object,
     geometry_msgs::msg::Vector3 acceleration) {
+  if (collective_perception_message.payload.cpm_containers.value.array.size() == 0) {
+    etsi_its_cpm_ts_msgs::msg::WrappedCpmContainer newContainer;
+    collective_perception_message.payload.cpm_containers.value.array.push_back(newContainer);
+  }
+  if (collective_perception_message.payload.cpm_containers.value.array[0]
+          .container_data.perceived_object_container.perceived_objects.array.size() == 0) {
+    etsi_its_cpm_ts_msgs::msg::PerceivedObject newPerceivedObject;
+    collective_perception_message.payload.cpm_containers.value.array[0]
+        .container_data.perceived_object_container.perceived_objects.array.push_back(newPerceivedObject);
+  }
   collective_perception_message.payload.cpm_containers.value.array[0]
       .container_data.perceived_object_container.perceived_objects.array[number_of_object]
       .acceleration.cartesian_acceleration.x_acceleration.value.value = acceleration.x;
@@ -727,6 +783,16 @@ inline void setAccelerationOfObject(
 inline void setAngularVelocityZOfObject(
     etsi_its_cpm_ts_msgs::msg::CollectivePerceptionMessage &collective_perception_message, int number_of_object,
     double angular_velocity_z) {
+  if (collective_perception_message.payload.cpm_containers.value.array.size() == 0) {
+    etsi_its_cpm_ts_msgs::msg::WrappedCpmContainer newContainer;
+    collective_perception_message.payload.cpm_containers.value.array.push_back(newContainer);
+  }
+  if (collective_perception_message.payload.cpm_containers.value.array[0]
+          .container_data.perceived_object_container.perceived_objects.array.size() == 0) {
+    etsi_its_cpm_ts_msgs::msg::PerceivedObject newPerceivedObject;
+    collective_perception_message.payload.cpm_containers.value.array[0]
+        .container_data.perceived_object_container.perceived_objects.array.push_back(newPerceivedObject);
+  }
   collective_perception_message.payload.cpm_containers.value.array[0]
       .container_data.perceived_object_container.perceived_objects.array[number_of_object]
       .z_angular_velocity.value.value = angular_velocity_z;
@@ -739,6 +805,16 @@ inline void setAngularVelocityZOfObject(
    */
 inline void setWidthOfObject(etsi_its_cpm_ts_msgs::msg::CollectivePerceptionMessage &collective_perception_message,
                              int number_of_object, double width) {
+  if (collective_perception_message.payload.cpm_containers.value.array.size() == 0) {
+    etsi_its_cpm_ts_msgs::msg::WrappedCpmContainer newContainer;
+    collective_perception_message.payload.cpm_containers.value.array.push_back(newContainer);
+  }
+  if (collective_perception_message.payload.cpm_containers.value.array[0]
+          .container_data.perceived_object_container.perceived_objects.array.size() == 0) {
+    etsi_its_cpm_ts_msgs::msg::PerceivedObject newPerceivedObject;
+    collective_perception_message.payload.cpm_containers.value.array[0]
+        .container_data.perceived_object_container.perceived_objects.array.push_back(newPerceivedObject);
+  }
   collective_perception_message.payload.cpm_containers.value.array[0]
       .container_data.perceived_object_container.perceived_objects.array[number_of_object]
       .object_dimension_x.value.value = width;
@@ -751,6 +827,16 @@ inline void setWidthOfObject(etsi_its_cpm_ts_msgs::msg::CollectivePerceptionMess
    */
 inline void setLengthOfObject(etsi_its_cpm_ts_msgs::msg::CollectivePerceptionMessage &collective_perception_message,
                               int number_of_object, double length) {
+  if (collective_perception_message.payload.cpm_containers.value.array.size() == 0) {
+    etsi_its_cpm_ts_msgs::msg::WrappedCpmContainer newContainer;
+    collective_perception_message.payload.cpm_containers.value.array.push_back(newContainer);
+  }
+  if (collective_perception_message.payload.cpm_containers.value.array[0]
+          .container_data.perceived_object_container.perceived_objects.array.size() == 0) {
+    etsi_its_cpm_ts_msgs::msg::PerceivedObject newPerceivedObject;
+    collective_perception_message.payload.cpm_containers.value.array[0]
+        .container_data.perceived_object_container.perceived_objects.array.push_back(newPerceivedObject);
+  }
   collective_perception_message.payload.cpm_containers.value.array[0]
       .container_data.perceived_object_container.perceived_objects.array[number_of_object]
       .object_dimension_y.value.value = length;
@@ -763,6 +849,16 @@ inline void setLengthOfObject(etsi_its_cpm_ts_msgs::msg::CollectivePerceptionMes
    */
 inline void setHeightOfObject(etsi_its_cpm_ts_msgs::msg::CollectivePerceptionMessage &collective_perception_message,
                               int number_of_object, double height) {
+  if (collective_perception_message.payload.cpm_containers.value.array.size() == 0) {
+    etsi_its_cpm_ts_msgs::msg::WrappedCpmContainer newContainer;
+    collective_perception_message.payload.cpm_containers.value.array.push_back(newContainer);
+  }
+  if (collective_perception_message.payload.cpm_containers.value.array[0]
+          .container_data.perceived_object_container.perceived_objects.array.size() == 0) {
+    etsi_its_cpm_ts_msgs::msg::PerceivedObject newPerceivedObject;
+    collective_perception_message.payload.cpm_containers.value.array[0]
+        .container_data.perceived_object_container.perceived_objects.array.push_back(newPerceivedObject);
+  }
   collective_perception_message.payload.cpm_containers.value.array[0]
       .container_data.perceived_object_container.perceived_objects.array[number_of_object]
       .object_dimension_z.value.value = height;
