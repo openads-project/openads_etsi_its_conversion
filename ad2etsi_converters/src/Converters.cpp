@@ -463,109 +463,100 @@ void objectlist2cpm(const perception_msgs::msg::ObjectList &objectlist_raw,
                     tf2_ros::Buffer &tf_buffer_, int zone, bool is_northp) {
   RCLCPP_INFO(rclcpp::get_logger("ad2etsi_converter_node"), "CONVERTING Objectlist TO CPM");
 
-  int message_id = 14;  //14 is the message id for the collective perception message
-  setMessageID(collective_perception_message, message_id);
+  // set header
+  int station_id = 1; // TODO: make configurable or random
+  etsi_its_cpm_ts_msgs::access::setItsPduHeader(collective_perception_message, station_id /*, protocol_version = 0*/);
 
-  int station_id = 1;
-  setStationID(collective_perception_message, station_id);
-
-  perception_msgs::msg::ObjectList objectlist = objectlist_raw;
-
+  // set reference position
   geometry_msgs::msg::TransformStamped tf;
+  const perception_msgs::msg::ObjectList *objectlist = &objectlist_raw;
+  std::unique_ptr<perception_msgs::msg::ObjectList> objectlist_uptr;
 
-  geometry_msgs::msg::Pose reference_pose;
+  geometry_msgs::msg::PointStamped reference_position; // init reference position with zeros
+  reference_position.header.frame_id = objectlist_raw.header.frame_id;
 
-  reference_pose.position.x = 0;
-  reference_pose.position.y = 0;
-  reference_pose.position.z = 0;
+  const std::string utm_frame = "utm_" + std::to_string(zone) + (is_northp ? "N" : "S");
 
-  std::string header_string = objectlist.header.frame_id;
-
-  RCLCPP_INFO(rclcpp::get_logger("ad2etsi_converter_node"), "Object list frameID: %s", header_string.c_str());
-
-  try {
-    tf = tf_buffer_.lookupTransform(header_string, "utm_32N", objectlist.header.stamp,
-                                    rclcpp::Duration::from_seconds(0.01));
-    tf2::doTransform(objectlist, objectlist, tf);
-  } catch (const tf2::TransformException &ex) {
-    RCLCPP_ERROR_STREAM(rclcpp::get_logger("ad2etsi_converter_node"),
-                        "O->CPM: Could not transform map to utm_32N: " << ex.what());
-    return;
+  if (utm_frame != objectlist_raw.header.frame_id) {
+    try {  // Map to UTM for the entire objectlist data
+      tf = tf_buffer_.lookupTransform(utm_frame, objectlist_raw.header.frame_id, objectlist_raw.header.stamp,
+                                      rclcpp::Duration::from_seconds(0.01));
+      objectlist_uptr = std::make_unique<perception_msgs::msg::ObjectList>();
+      tf2::doTransform(objectlist_raw, *objectlist_uptr, tf);
+      tf2::doTransform(reference_position, reference_position, tf);
+      objectlist = objectlist_uptr.get();
+    } catch (const tf2::TransformException &ex) {
+      RCLCPP_ERROR_STREAM(rclcpp::get_logger("ad2etsi_converter_node"), "O->C: Could not transform "
+                                                                            << objectlist_raw.header.frame_id << " to "
+                                                                            << utm_frame << ": " << ex.what());
+      throw(ex);
+    }
   }
 
-  try {
-    tf = tf_buffer_.lookupTransform(header_string, "utm_32N", objectlist.header.stamp,
-                                    rclcpp::Duration::from_seconds(0.01));
-    tf2::doTransform(reference_pose, reference_pose, tf);
-  } catch (const tf2::TransformException &ex) {
-    RCLCPP_ERROR_STREAM(rclcpp::get_logger("ad2etsi_converter_node"),
-                        "O->CPM: Could not transform map to utm_32N: " << ex.what());
-    return;
-  }
+  etsi_its_cpm_ts_msgs::access::setFromUTMPosition(collective_perception_message, reference_position, zone, is_northp);
 
-  // transform utm_32N to wgs84
-  bool is_north = true;  // Northern hemisphere
-  zone = 32;
+  RCLCPP_DEBUG_STREAM(rclcpp::get_logger("ad2etsi_converter_node"),
+                      "O->C: DG lat: " << etsi_its_cpm_ts_msgs::access::getLatitude(collective_perception_message));
+  RCLCPP_DEBUG_STREAM(rclcpp::get_logger("ad2etsi_converter_node"),
+                      "O->C: DG long: " << etsi_its_cpm_ts_msgs::access::getLongitude(collective_perception_message));
+  RCLCPP_DEBUG_STREAM(rclcpp::get_logger("ad2etsi_converter_node"),
+                      "O->C: DG alt: " << etsi_its_cpm_ts_msgs::access::getAltitude(collective_perception_message));
 
-  double lat, lon;
+  // Set reference time
+  const uint64_t unix_nanosecs = rclcpp::Time(objectlist->header.stamp).nanoseconds();
+  RCLCPP_DEBUG_STREAM(rclcpp::get_logger("ad2etsi_converter_node"),
+                      "O->C: Unix Secs: " << (unix_nanosecs / 1000000000ul) << "." << std::setfill('0') << std::setw(9)
+                                          << (unix_nanosecs % 1000000000ul));
 
-  utmToWgs84(reference_pose.position.x, reference_pose.position.y, zone, is_north, lat, lon);
-
-  reference_pose.position.x = lon;
-  reference_pose.position.y = lat;
-
-  //log the reference position
-  RCLCPP_INFO(rclcpp::get_logger("ad2etsi_converter_node"), "Reference Position: %f, %f", reference_pose.position.x,
-              reference_pose.position.y);
-
-  RCLCPP_INFO(rclcpp::get_logger("ad2etsi_converter_node"), "Zone: %d", zone);
-
-  setReferencePosition(collective_perception_message, reference_pose.position);
+  etsi_its_cpm_ts_msgs::access::setReferenceTime(collective_perception_message, unix_nanosecs,
+                                                 etsi_its_msgs::getLeapSecondInsertionsSince2004(static_cast<uint64_t>(objectlist->header.stamp.sec)));
+  RCLCPP_DEBUG_STREAM(rclcpp::get_logger("ad2etsi_converter_node"),
+                      "O->C: Reference Time: " << etsi_its_cpm_ts_msgs::access::getReferenceTimeValue(collective_perception_message));
 
   // Set number of perceived objects
-  uint8_t number_of_perceived_objects = objectlist.objects.size();
+  uint8_t number_of_perceived_objects = objectlist->objects.size();
   RCLCPP_INFO(rclcpp::get_logger("ad2etsi_converter_node"), "Number of perceived objects: %d",
               number_of_perceived_objects);
 
   setNumberOfPerceivedObjects(collective_perception_message, number_of_perceived_objects);
 
-  for (int i = 0; i < objectlist.objects.size(); i++) {
+  for (int i = 0; i < objectlist->objects.size(); i++) {
     // Set ObjectID
-    int object_id = objectlist.objects[i].id;
+    int object_id = objectlist->objects[i].id;
     ad2etsi::setObjectID(collective_perception_message, i, object_id);
 
     // Set Position of Object
-    geometry_msgs::msg::Point point = perception_msgs::object_access::getPosition(objectlist.objects[i].state);
+    geometry_msgs::msg::Point point = perception_msgs::object_access::getPosition(objectlist->objects[i].state);
     ad2etsi::setPositionOfObject(collective_perception_message, i, point);
 
     // Set Velocity of Object
-    geometry_msgs::msg::Vector3 velocity = perception_msgs::object_access::getVelocity(objectlist.objects[i].state);
+    geometry_msgs::msg::Vector3 velocity = perception_msgs::object_access::getVelocity(objectlist->objects[i].state);
     ad2etsi::setVelocityOfObject(collective_perception_message, i, velocity);
 
     //Set Acceleration of Object
     geometry_msgs::msg::Vector3 acceleration =
-        perception_msgs::object_access::getAcceleration(objectlist.objects[i].state);
+        perception_msgs::object_access::getAcceleration(objectlist->objects[i].state);
     ad2etsi::setAccelerationOfObject(collective_perception_message, i, acceleration);
 
     // Set Yaw of Object
-    double yaw = perception_msgs::object_access::getYaw(objectlist.objects[i].state);
+    double yaw = perception_msgs::object_access::getYaw(objectlist->objects[i].state);
     ad2etsi::setZAngleOfObject(collective_perception_message, i, yaw);
 
     // Set Dimensions of Object
     // Set Width of Object
-    double width = perception_msgs::object_access::getWidth(objectlist.objects[i].state);
+    double width = perception_msgs::object_access::getWidth(objectlist->objects[i].state);
     ad2etsi::setWidthOfObject(collective_perception_message, i, width);
 
     // Set Length of Object
-    double length = perception_msgs::object_access::getLength(objectlist.objects[i].state);
+    double length = perception_msgs::object_access::getLength(objectlist->objects[i].state);
     ad2etsi::setLengthOfObject(collective_perception_message, i, length);
 
     //set Height of Object
-    double height = perception_msgs::object_access::getHeight(objectlist.objects[i].state);
+    double height = perception_msgs::object_access::getHeight(objectlist->objects[i].state);
     ad2etsi::setHeightOfObject(collective_perception_message, i, height);
 
     //set Yaw Rate of Object
-    double yaw_rate = perception_msgs::object_access::getYawRate(objectlist.objects[i].state);
+    double yaw_rate = perception_msgs::object_access::getYawRate(objectlist->objects[i].state);
     ad2etsi::setAngularVelocityZOfObject(collective_perception_message, i, yaw_rate);
   }
 }
