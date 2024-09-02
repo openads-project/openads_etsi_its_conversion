@@ -1,20 +1,18 @@
 #pragma once
 
+#include <iostream>
+#include <vector>
+
 #include <tf2_ros/buffer.h>
 #include <tf2_ros/transform_listener.h>
 #include <GeographicLib/Geodesic.hpp>
 #include <GeographicLib/UTMUPS.hpp>
 #include <etsi_its_cam_msgs/msg/cam.hpp>
 #include <etsi_its_cpm_ts_msgs/msg/collective_perception_message.hpp>
-#include <etsi_its_cpm_ts_msgs/msg/wrapped_cpm_container.hpp>
-#include <iostream>
 #include <perception_msgs/msg/ego_data.hpp>
 #include <perception_msgs/msg/object_list.hpp>
 #include <tf2_perception_msgs/tf2_perception_msgs.hpp>
-#include <vector>
-#include <tf2/LinearMath/Quaternion.h>
 #include <tf2_geometry_msgs/tf2_geometry_msgs.h>
-#include <geometry_msgs/msg/quaternion.hpp>
 
 namespace ad2etsi {
 

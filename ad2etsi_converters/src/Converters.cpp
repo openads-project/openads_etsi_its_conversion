@@ -1,6 +1,7 @@
 #include <ad2etsi_converters/Converters.hpp>
 
 #include <etsi_its_msgs_utils/cam_access.hpp>
+#include <etsi_its_msgs_utils/cpm_ts_access.hpp>
 #include <perception_msgs_utils/object_access.hpp>
 
 /**
