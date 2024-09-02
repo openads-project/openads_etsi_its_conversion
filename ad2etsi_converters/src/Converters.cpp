@@ -7,15 +7,17 @@
  * @brief Namespace for ad2etsi conversion functions
  *
  */
+
 namespace ad2etsi {
 
 void cam2egodata(const etsi_its_cam_msgs::msg::CAM &cam, perception_msgs::msg::EgoData &ego_data,
                  uint64_t now_in_seconds, int zone, bool is_northp) {
   // Set Header
-  GenerationDeltaTime generation_delta_time = etsi_its_cam_msgs::access::getGenerationDeltaTime(cam);
-  TimestampIts t_its_estimate;
+  etsi_its_cam_msgs::msg::GenerationDeltaTime generation_delta_time =
+      etsi_its_cam_msgs::access::getGenerationDeltaTime(cam);
+  etsi_its_cam_msgs::msg::TimestampIts t_its_estimate;
   try {
-    etsi_its_msgs::cdd_access::setTimestampITS(
+    etsi_its_cam_msgs::access::setTimestampITS(
         t_its_estimate, now_in_seconds * 1000000000ul,
         etsi_its_msgs::getLeapSecondInsertionsSince2004(now_in_seconds));  //TODO: estimated t_its hardcoded as 0.01
   } catch (const std::invalid_argument &e) {
@@ -127,7 +129,7 @@ void cam2egodata(const etsi_its_cam_msgs::msg::CAM &cam, perception_msgs::msg::E
 
   //   for(size_t i = 0; i < path_positions.size(); i++) {
 
-  //     geometry_msgs::msg::PointStamped point_stamped_utm_path_temp  = etsi_its_msgs::cdd_access::getUTMPosition(path_positions[i], zone, is_northp);
+  //     geometry_msgs::msg::PointStamped point_stamped_utm_path_temp  = etsi_its_cam_msgs::access::getUTMPosition(path_positions[i], zone, is_northp);
   //     geometry_msgs::msg::PointStamped point_stamped_path_temp;
 
   //     perception_msgs::msg::ObjectState state;
@@ -390,7 +392,7 @@ void egodata2cam(const perception_msgs::msg::EgoData &ego_data_raw, etsi_its_cam
   //     point_stamped.header = ego_data->trajectory_past[i].header;
 
   //     past_reference_points.push_back(ReferencePosition{});
-  //     etsi_its_msgs::cdd_access::setFromUTMPosition(past_reference_points.back(), point_stamped, zone, is_northp);
+  //     etsi_its_cam_msgs::access::setFromUTMPosition(past_reference_points.back(), point_stamped, zone, is_northp);
   //   }
 
   //   std::vector<PathPoint> path_points_array;
