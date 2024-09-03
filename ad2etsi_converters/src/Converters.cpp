@@ -464,7 +464,7 @@ void objectlist2cpm(const perception_msgs::msg::ObjectList &objectlist_raw,
   RCLCPP_INFO(rclcpp::get_logger("ad2etsi_converter_node"), "CONVERTING Objectlist TO CPM");
 
   // set header
-  int station_id = 1; // TODO: make configurable or random
+  int station_id = 1;  // TODO: make configurable or random
   etsi_its_cpm_ts_msgs::access::setItsPduHeader(collective_perception_message, station_id /*, protocol_version = 0*/);
 
   // set reference position
@@ -472,7 +472,7 @@ void objectlist2cpm(const perception_msgs::msg::ObjectList &objectlist_raw,
   const perception_msgs::msg::ObjectList *objectlist = &objectlist_raw;
   std::unique_ptr<perception_msgs::msg::ObjectList> objectlist_uptr;
 
-  geometry_msgs::msg::PointStamped reference_position; // init reference position with zeros
+  geometry_msgs::msg::PointStamped reference_position;  // init reference position with zeros
   reference_position.header.frame_id = objectlist_raw.header.frame_id;
 
   const std::string utm_frame = "utm_" + std::to_string(zone) + (is_northp ? "N" : "S");
@@ -508,57 +508,56 @@ void objectlist2cpm(const perception_msgs::msg::ObjectList &objectlist_raw,
                       "O->C: Unix Secs: " << (unix_nanosecs / 1000000000ul) << "." << std::setfill('0') << std::setw(9)
                                           << (unix_nanosecs % 1000000000ul));
 
-  etsi_its_cpm_ts_msgs::access::setReferenceTime(collective_perception_message, unix_nanosecs,
-                                                 etsi_its_msgs::getLeapSecondInsertionsSince2004(static_cast<uint64_t>(objectlist->header.stamp.sec)));
-  RCLCPP_DEBUG_STREAM(rclcpp::get_logger("ad2etsi_converter_node"),
-                      "O->C: Reference Time: " << etsi_its_cpm_ts_msgs::access::getReferenceTimeValue(collective_perception_message));
+  etsi_its_cpm_ts_msgs::access::setReferenceTime(
+      collective_perception_message, unix_nanosecs,
+      etsi_its_msgs::getLeapSecondInsertionsSince2004(static_cast<uint64_t>(objectlist->header.stamp.sec)));
+  RCLCPP_DEBUG_STREAM(
+      rclcpp::get_logger("ad2etsi_converter_node"),
+      "O->C: Reference Time: " << etsi_its_cpm_ts_msgs::access::getReferenceTimeValue(collective_perception_message));
 
-  // Set number of perceived objects
-  uint8_t number_of_perceived_objects = objectlist->objects.size();
-  RCLCPP_INFO(rclcpp::get_logger("ad2etsi_converter_node"), "Number of perceived objects: %d",
-              number_of_perceived_objects);
 
-  setNumberOfPerceivedObjects(collective_perception_message, number_of_perceived_objects);
+  etsi_its_cpm_ts_msgs::msg::WrappedCpmContainer percieved_object_container;
+  etsi_its_cpm_ts_msgs::access::initPerceivedObjectContainer(percieved_object_container, objectlist->objects.size());
 
-  for (int i = 0; i < objectlist->objects.size(); i++) {
-    // Set ObjectID
-    int object_id = objectlist->objects[i].id;
-    ad2etsi::setObjectID(collective_perception_message, i, object_id);
+  for (int i = 0; i < objectlist->objects.size(); ++i) {
+    etsi_its_cpm_ts_msgs::msg::PerceivedObject percieved_object;
 
-    // Set Position of Object
-    geometry_msgs::msg::Point point = perception_msgs::object_access::getPosition(objectlist->objects[i].state);
-    ad2etsi::setPositionOfObject(collective_perception_message, i, point);
+    // init perceived object with mandatory fields (position and delta time)
+    geometry_msgs::msg::Point position = perception_msgs::object_access::getPosition(objectlist->objects[i].state);
+    etsi_its_cpm_ts_msgs::access::initPerceivedObject(percieved_object, position, 0);
 
-    // Set Velocity of Object
+    // set id of object
+    etsi_its_cpm_ts_msgs::access::setIdOfPerceivedObject(percieved_object, objectlist->objects[i].id);
+
+    // set velocity of object
     geometry_msgs::msg::Vector3 velocity = perception_msgs::object_access::getVelocity(objectlist->objects[i].state);
-    ad2etsi::setVelocityOfObject(collective_perception_message, i, velocity);
+    etsi_its_cpm_ts_msgs::access::setVelocityOfPerceivedObject(percieved_object, velocity);
 
-    //Set Acceleration of Object
+    // set acceleration of object
     geometry_msgs::msg::Vector3 acceleration =
         perception_msgs::object_access::getAcceleration(objectlist->objects[i].state);
-    ad2etsi::setAccelerationOfObject(collective_perception_message, i, acceleration);
+    etsi_its_cpm_ts_msgs::access::setAccelerationOfPerceivedObject(percieved_object, acceleration);
 
-    // Set Yaw of Object
+    // set yaw of object
     double yaw = perception_msgs::object_access::getYaw(objectlist->objects[i].state);
-    ad2etsi::setZAngleOfObject(collective_perception_message, i, yaw);
+    etsi_its_cpm_ts_msgs::access::setYawOfPerceivedObject(percieved_object, yaw);
 
-    // Set Dimensions of Object
-    // Set Width of Object
-    double width = perception_msgs::object_access::getWidth(objectlist->objects[i].state);
-    ad2etsi::setWidthOfObject(collective_perception_message, i, width);
-
-    // Set Length of Object
-    double length = perception_msgs::object_access::getLength(objectlist->objects[i].state);
-    ad2etsi::setLengthOfObject(collective_perception_message, i, length);
-
-    //set Height of Object
-    double height = perception_msgs::object_access::getHeight(objectlist->objects[i].state);
-    ad2etsi::setHeightOfObject(collective_perception_message, i, height);
-
-    //set Yaw Rate of Object
+    // set yaw rate of object
     double yaw_rate = perception_msgs::object_access::getYawRate(objectlist->objects[i].state);
-    ad2etsi::setAngularVelocityZOfObject(collective_perception_message, i, yaw_rate);
+    etsi_its_cpm_ts_msgs::access::setYawRateOfPerceivedObject(percieved_object, yaw_rate);
+
+    // set dimensions of object
+    geometry_msgs::msg::Vector3 dimensions;
+    dimensions.x = perception_msgs::object_access::getLength(objectlist->objects[i].state);
+    dimensions.y = perception_msgs::object_access::getWidth(objectlist->objects[i].state);
+    dimensions.z = perception_msgs::object_access::getHeight(objectlist->objects[i].state);
+    etsi_its_cpm_ts_msgs::access::setDimensionsOfPerceivedObject(percieved_object, dimensions);
+
+    // add object to container
+    etsi_its_cpm_ts_msgs::access::addPerceivedObjectToContainer(percieved_object_container, percieved_object);
   }
+  // add container to cpm
+  etsi_its_cpm_ts_msgs::access::addContainerToCPM(collective_perception_message, percieved_object_container);
 }
 
 void utmToWgs84(double utm_x, double utm_y, int zone, bool is_north, double &lat, double &lon) {
