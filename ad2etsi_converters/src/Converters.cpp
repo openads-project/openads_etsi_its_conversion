@@ -422,17 +422,21 @@ void egodata2cam(const perception_msgs::msg::EgoData &ego_data_raw, etsi_its_cam
   // Special Container -> first of all: vehicle role? TODO
 }
 
-void cpm2objectlist(const etsi_its_cpm_ts_msgs::msg::CollectivePerceptionMessage &collective_perception_message,
-                    perception_msgs::msg::ObjectList &object_list, tf2_ros::Buffer &tf_buffer_,
-                    uint64_t now_in_seconds) {
+void cpm2objectlist(const etsi_its_cpm_ts_msgs::msg::CollectivePerceptionMessage &cpm,
+                    perception_msgs::msg::ObjectList &object_list, tf2_ros::Buffer &tf_buffer_, int zone,
+                    bool is_northp) {
   RCLCPP_INFO(rclcpp::get_logger("ad2etsi_converter_node"), "CONVERTING CPM TO Objectlist");
 
-  etsi_its_cpm_ts_msgs::msg::CollectivePerceptionMessage cpm = collective_perception_message;
+  // get timestamp
+  uint64_t unix_nanoseconds = etsi_its_cpm_ts_msgs::access::getUnixNanosecondsFromReferenceTime(
+      etsi_its_cpm_ts_msgs::access::getReferenceTime(cpm));
+  object_list.header.stamp.sec = unix_nanoseconds / 1000000000ul;
+  object_list.header.stamp.nanosec = unix_nanoseconds % 1000000000ul;
 
-  // Set Header
-  object_list.header.stamp.sec = now_in_seconds;
-  object_list.header.stamp.nanosec = 0;
-  object_list.header.frame_id = "utm_32N";
+  // get reference position
+  geometry_msgs::msg::PointStamped reference_position =
+      etsi_its_cpm_ts_msgs::access::getUTMPosition(cpm, zone, is_northp);
+  object_list.header.frame_id = reference_position.header.frame_id;
 
   // Set ObjectList
 
@@ -560,7 +564,7 @@ void objectlist2cpm(const perception_msgs::msg::ObjectList &objectlist_raw,
 }
 
 inline int getNumberOfPerceivedObjects(
-    etsi_its_cpm_ts_msgs::msg::CollectivePerceptionMessage &collective_perception_message) {
+    const etsi_its_cpm_ts_msgs::msg::CollectivePerceptionMessage &collective_perception_message) {
   int number = collective_perception_message.payload.cpm_containers.value.array[0]
                    .container_data.perceived_object_container.number_of_perceived_objects.value;
   return number;
@@ -572,7 +576,7 @@ inline int getIDOfObject(etsi_its_cpm_ts_msgs::msg::PerceivedObject &object) {
 }
 
 inline etsi_its_cpm_ts_msgs::msg::PerceivedObject getPerceivedObject(
-    etsi_its_cpm_ts_msgs::msg::CollectivePerceptionMessage &collective_perception_message, int number_of_object) {
+    const etsi_its_cpm_ts_msgs::msg::CollectivePerceptionMessage &collective_perception_message, int number_of_object) {
   return collective_perception_message.payload.cpm_containers.value.array[0]
       .container_data.perceived_object_container.perceived_objects.array[number_of_object];
 }

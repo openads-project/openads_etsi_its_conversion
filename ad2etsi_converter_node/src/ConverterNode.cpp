@@ -228,7 +228,7 @@ void ConverterNode::cpmCallback(etsi_its_cpm_ts_msgs::msg::CollectivePerceptionM
   // convert the received message and publish the result
   perception_msgs::msg::ObjectList::UniquePtr object_list = std::make_unique<perception_msgs::msg::ObjectList>();
   try {
-    ad2etsi::cpm2objectlist(*msg, *object_list, this->now().seconds(), zone, is_northp);
+    ad2etsi::cpm2objectlist(*msg, *object_list, *tf_buffer_.get(), zone, is_northp);
     objectlist_publisher_->publish(std::move(object_list));
   } catch (const std::exception& e) {
     RCLCPP_ERROR(this->get_logger(), "Error converting CPM to ObjectList: %s", e.what());

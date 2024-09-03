@@ -36,8 +36,8 @@ void cam2egodata(const etsi_its_cam_msgs::msg::CAM &cam, perception_msgs::msg::E
 void egodata2cam(const perception_msgs::msg::EgoData &ego_data, etsi_its_cam_msgs::msg::CAM &cam,
                  tf2_ros::Buffer &tf_buffer_, int zone = 32, bool is_northp = true);
 
-void cpm2objectlist(const etsi_its_cpm_ts_msgs::msg::CollectivePerceptionMessage &collective_perception_message,
-                    perception_msgs::msg::ObjectList &object_list, uint64_t now_in_seconds, int zone = 32,
+void cpm2objectlist(const etsi_its_cpm_ts_msgs::msg::CollectivePerceptionMessage &cpm,
+                    perception_msgs::msg::ObjectList &object_list, tf2_ros::Buffer &tf_buffer_, int zone = 32,
                     bool is_northp = true);
 void objectlist2cpm(const perception_msgs::msg::ObjectList &object_list,
                     etsi_its_cpm_ts_msgs::msg::CollectivePerceptionMessage &collective_perception_message,
@@ -94,10 +94,11 @@ void setZAngleOfObject(etsi_its_cpm_ts_msgs::msg::CollectivePerceptionMessage &c
 //setters
 
 etsi_its_cpm_ts_msgs::msg::PerceivedObject getPerceivedObject(
-    etsi_its_cpm_ts_msgs::msg::CollectivePerceptionMessage &collective_perception_message, int number_of_object);
+    const etsi_its_cpm_ts_msgs::msg::CollectivePerceptionMessage &collective_perception_message, int number_of_object);
 
 int getIDOfObject(etsi_its_cpm_ts_msgs::msg::PerceivedObject &object);
-int getNumberOfPerceivedObjects(etsi_its_cpm_ts_msgs::msg::CollectivePerceptionMessage &collective_perception_message);
+int getNumberOfPerceivedObjects(
+    const etsi_its_cpm_ts_msgs::msg::CollectivePerceptionMessage &collective_perception_message);
 
 double getHightOfObject(etsi_its_cpm_ts_msgs::msg::PerceivedObject &object);
 double getWidthOfObject(etsi_its_cpm_ts_msgs::msg::PerceivedObject &object);
