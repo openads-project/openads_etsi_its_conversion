@@ -440,25 +440,26 @@ void cpm2objectlist(const etsi_its_cpm_ts_msgs::msg::CollectivePerceptionMessage
 
   // Set ObjectList
 
-  int number_of_perceived_objects = getNumberOfPerceivedObjects(cpm);
+  int number_of_perceived_objects = etsi_its_cpm_ts_msgs::access::getNumberOfPerceivedObjects(cpm);
 
   //loop through all perceived objects
 
   for (int i = 0; i < number_of_perceived_objects; i++) {
     perception_msgs::object_access::initializeState(object_list.objects[i], 16);  //16 for ISCACTR model
 
-    etsi_its_cpm_ts_msgs::msg::PerceivedObject object_in_cpm = getPerceivedObject(cpm, i);
+    etsi_its_cpm_ts_msgs::msg::PerceivedObject object_in_cpm = etsi_its_cpm_ts_msgs::access::getPerceivedObject(cpm, i);
 
-    // perception_msgs::access::setID(object_list.objects[i],
-    //                                getIDOfObject(object_in_cpm));
+    perception_msgs::object_access::setPose(object_list.objects[i],
+                                            etsi_its_cpm_ts_msgs::access::getPoseOfPerceivedObject(object_in_cpm));
 
-    perception_msgs::object_access::setPose(object_list.objects[i], getPoseOfObject(object_in_cpm));
+    perception_msgs::object_access::setVelocity(
+        object_list.objects[i], etsi_its_cpm_ts_msgs::access::getVelocityOfPerceivedObject(object_in_cpm));
 
-    perception_msgs::object_access::setVelocity(object_list.objects[i], getVelocityOfObject(object_in_cpm));
+    perception_msgs::object_access::setAcceleration(
+        object_list.objects[i], etsi_its_cpm_ts_msgs::access::getAccelerationOfPerceivedObject(object_in_cpm));
 
-    perception_msgs::object_access::setAcceleration(object_list.objects[i], getAccelerationOfObject(object_in_cpm));
-
-    perception_msgs::object_access::setYawRate(object_list.objects[i], getAngularVelocityZOfObject(object_in_cpm));
+    perception_msgs::object_access::setYawRate(
+        object_list.objects[i], etsi_its_cpm_ts_msgs::access::getAngularVelocityZOfPerceivedObject(object_in_cpm));
   }
 }
 
@@ -561,111 +562,6 @@ void objectlist2cpm(const perception_msgs::msg::ObjectList &objectlist_raw,
   }
   // add container to cpm
   etsi_its_cpm_ts_msgs::access::addContainerToCPM(collective_perception_message, percieved_object_container);
-}
-
-inline int getNumberOfPerceivedObjects(
-    const etsi_its_cpm_ts_msgs::msg::CollectivePerceptionMessage &collective_perception_message) {
-  int number = collective_perception_message.payload.cpm_containers.value.array[0]
-                   .container_data.perceived_object_container.number_of_perceived_objects.value;
-  return number;
-}
-
-inline int getIDOfObject(etsi_its_cpm_ts_msgs::msg::PerceivedObject &object) {
-  int id = object.object_id.value;
-  return id;
-}
-
-inline etsi_its_cpm_ts_msgs::msg::PerceivedObject getPerceivedObject(
-    const etsi_its_cpm_ts_msgs::msg::CollectivePerceptionMessage &collective_perception_message, int number_of_object) {
-  return collective_perception_message.payload.cpm_containers.value.array[0]
-      .container_data.perceived_object_container.perceived_objects.array[number_of_object];
-}
-
-inline geometry_msgs::msg::Pose getPoseOfObject(etsi_its_cpm_ts_msgs::msg::PerceivedObject &object) {
-  geometry_msgs::msg::Pose pose;
-  pose.position = getPositionOfObject(object);
-  pose.orientation = getOrientationOfObject(object);
-  return pose;
-}
-
-inline geometry_msgs::msg::Point getPositionOfObject(etsi_its_cpm_ts_msgs::msg::PerceivedObject &object) {
-  geometry_msgs::msg::Point point;
-  point.x = getLatitudeOfObject(object);
-  point.y = getLongitudeOfObject(object);
-  point.z = getAltitudeOfObject(object);
-  return point;
-}
-
-inline double getLatitudeOfObject(etsi_its_cpm_ts_msgs::msg::PerceivedObject &object) {
-  double latitude = object.position.x_coordinate.value.value / 100.0;
-  return latitude;
-}
-
-inline double getLongitudeOfObject(etsi_its_cpm_ts_msgs::msg::PerceivedObject &object) {
-  double longitude = object.position.y_coordinate.value.value / 100.0;
-  return longitude;
-}
-
-inline double getAltitudeOfObject(etsi_its_cpm_ts_msgs::msg::PerceivedObject &object) {
-  double altitude = object.position.z_coordinate.value.value / 100.0;
-  return altitude;
-}
-
-inline geometry_msgs::msg::Quaternion getOrientationOfObject(etsi_its_cpm_ts_msgs::msg::PerceivedObject &object) {
-  geometry_msgs::msg::Quaternion q;
-
-  double yaw = getYawOfObject(object);
-  double pitch = getPitchOfObject(object);
-  double roll = getRollOfObject(object);
-
-  yaw = yaw * M_PI / 180;
-  pitch = pitch * M_PI / 180;
-  roll = roll * M_PI / 180;
-
-  // Abbreviations for the various angular functions
-  double cy = cos(yaw * 0.5);
-  double sy = sin(yaw * 0.5);
-  double cp = cos(pitch * 0.5);
-  double sp = sin(pitch * 0.5);
-  double cr = cos(roll * 0.5);
-  double sr = sin(roll * 0.5);
-
-  q.w = cy * cp * cr + sy * sp * sr;
-  q.x = cy * cp * sr - sy * sp * cr;
-  q.y = sy * cp * sr + cy * sp * cr;
-  q.z = sy * cp * cr - cy * sp * sr;
-  return q;
-}
-
-inline double getYawOfObject(etsi_its_cpm_ts_msgs::msg::PerceivedObject &object) {
-  double yaw = object.angles.z_angle.value.value / 100.0;
-  return yaw;
-}
-
-inline double getPitchOfObject(etsi_its_cpm_ts_msgs::msg::PerceivedObject &object) {
-  double pitch = object.angles.y_angle.value.value / 100.0;
-  return pitch;
-}
-
-inline double getRollOfObject(etsi_its_cpm_ts_msgs::msg::PerceivedObject &object) {
-  double roll = object.angles.x_angle.value.value / 100.0;
-  return roll;
-}
-
-inline geometry_msgs::msg::Vector3 getVelocityOfObject(etsi_its_cpm_ts_msgs::msg::PerceivedObject &object) {
-  geometry_msgs::msg::Vector3 velocity;
-  velocity.x = object.velocity.cartesian_velocity.x_velocity.value.value;
-  velocity.y = object.velocity.cartesian_velocity.y_velocity.value.value;
-  velocity.z = object.velocity.cartesian_velocity.z_velocity.value.value;
-  return velocity;
-}
-
-inline geometry_msgs::msg::Vector3 getAccelerationOfObject(etsi_its_cpm_ts_msgs::msg::PerceivedObject &object) {
-  geometry_msgs::msg::Vector3 acceleration;
-  acceleration.x = object.acceleration.cartesian_acceleration.x_acceleration.value.value;
-  acceleration.y = object.acceleration.cartesian_acceleration.y_acceleration.value.value;
-  acceleration.z = object.acceleration.cartesian_acceleration.z_acceleration.value.value;
-  return acceleration;
 }
 
 }  // namespace ad2etsi
