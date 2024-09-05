@@ -432,13 +432,15 @@ void cpm2objectlist(const etsi_its_cpm_ts_msgs::msg::CollectivePerceptionMessage
   object_list.header.stamp.nanosec = unix_nanoseconds % 1000000000ul;
 
   // get reference position
-  geometry_msgs::msg::PointStamped reference_position =
-      etsi_its_cpm_ts_msgs::access::getUTMPosition(cpm);
+  geometry_msgs::msg::PointStamped reference_position = etsi_its_cpm_ts_msgs::access::getUTMPosition(cpm);
   object_list.header.frame_id = reference_position.header.frame_id;
 
   // get perceived object container and number of perceived objects
-  etsi_its_cpm_ts_msgs::msg::WrappedCpmContainer container = etsi_its_cpm_ts_msgs::access::getPerceivedObjectContainer(cpm);
+  etsi_its_cpm_ts_msgs::msg::WrappedCpmContainer container =
+      etsi_its_cpm_ts_msgs::access::getPerceivedObjectContainer(cpm);
   int number_of_perceived_objects = etsi_its_cpm_ts_msgs::access::getNumberOfPerceivedObjects(container);
+
+  //write logger for number of perceived objects
 
   // loop through all perceived objects
   for (int i = 0; i < number_of_perceived_objects; i++) {
@@ -446,19 +448,49 @@ void cpm2objectlist(const etsi_its_cpm_ts_msgs::msg::CollectivePerceptionMessage
     etsi_its_cpm_ts_msgs::msg::PerceivedObject cpm_obj = etsi_its_cpm_ts_msgs::access::getPerceivedObject(container, i);
     perception_msgs::object_access::initializeState(obj, perception_msgs::ISCACTR::MODEL_ID);
     obj.id = etsi_its_cpm_ts_msgs::access::getIdOfPerceivedObject(cpm_obj);
-    
-    geometry_msgs::msg::PointStamped utm_position = etsi_its_cpm_ts_msgs::access::getUTMPositionOfPerceivedObject(cpm, cpm_obj);
+
+    geometry_msgs::msg::PointStamped utm_position =
+        etsi_its_cpm_ts_msgs::access::getUTMPositionOfPerceivedObject(cpm, cpm_obj);
     obj.state.header.frame_id = utm_position.header.frame_id;
     obj.state.header.stamp = object_list.header.stamp;
-    
+
     perception_msgs::object_access::setPosition(obj, utm_position.point);
-    perception_msgs::object_access::setOrientation(obj, etsi_its_cpm_ts_msgs::access::getOrientationOfPerceivedObject(cpm_obj));
-    perception_msgs::object_access::setVelocity(obj, etsi_its_cpm_ts_msgs::access::getCartesianVelocityOfPerceivedObject(cpm_obj));
-    perception_msgs::object_access::setAcceleration(obj, etsi_its_cpm_ts_msgs::access::getCartesianAccelerationOfPerceivedObject(cpm_obj));
+    perception_msgs::object_access::setOrientation(
+        obj, etsi_its_cpm_ts_msgs::access::getOrientationOfPerceivedObject(cpm_obj));
+
+    uint16_t yaw_value = etsi_its_cpm_ts_msgs::access::getCartesianAngle(cpm_obj.angles.z_angle);
+    RCLCPP_INFO_STREAM(rclcpp::get_logger("test_logger_angle"), " Yaw Value in degree> " << yaw_value);
+    double yaw_value_as_double = yaw_value;
+    RCLCPP_INFO_STREAM(rclcpp::get_logger("test_logger_angle"), " Yaw Value as double in degree> " << yaw_value_as_double);
+    double yaw_value_in_rad = ((yaw_value / 180)-180) * M_PI;
+    RCLCPP_INFO_STREAM(rclcpp::get_logger("test_logger_angle"), " Yaw Value in Rad> " << yaw_value_in_rad);
+
+    perception_msgs::object_access::setYaw(obj, yaw_value_in_rad);
+
+    //debugging
+    geometry_msgs::msg::Quaternion q = etsi_its_cpm_ts_msgs::access::getOrientationOfPerceivedObject(cpm_obj);
+    tf2::Quaternion q_tf;
+    tf2::fromMsg(q, q_tf);
+    double roll, pitch, yaw;
+    tf2::Matrix3x3(q_tf).getRPY(roll, pitch, yaw);
+    // info logger for orientation
+    // RCLCPP_INFO_STREAM(rclcpp::get_logger("ad2etsi_converter_node"),
+    //                    "Object " << i << " orientation: roll: " << roll << " pitch: " << pitch << " yaw: " << yaw);
+    //end debugging
+
+    perception_msgs::object_access::setVelocity(
+        obj, etsi_its_cpm_ts_msgs::access::getCartesianVelocityOfPerceivedObject(cpm_obj));
+    perception_msgs::object_access::setAcceleration(
+        obj, etsi_its_cpm_ts_msgs::access::getCartesianAccelerationOfPerceivedObject(cpm_obj));
     perception_msgs::object_access::setYawRate(obj, etsi_its_cpm_ts_msgs::access::getYawRateOfPerceivedObject(cpm_obj));
-    perception_msgs::object_access::setLength(obj, etsi_its_cpm_ts_msgs::access::getXDimensionOfPerceivedObject(cpm_obj));
-    perception_msgs::object_access::setWidth(obj, etsi_its_cpm_ts_msgs::access::getYDimensionOfPerceivedObject(cpm_obj));
-    perception_msgs::object_access::setHeight(obj, etsi_its_cpm_ts_msgs::access::getZDimensionOfPerceivedObject(cpm_obj));
+    perception_msgs::object_access::setLength(obj,
+                                              etsi_its_cpm_ts_msgs::access::getXDimensionOfPerceivedObject(cpm_obj));
+    perception_msgs::object_access::setWidth(obj,
+                                             etsi_its_cpm_ts_msgs::access::getYDimensionOfPerceivedObject(cpm_obj));
+    perception_msgs::object_access::setHeight(obj,
+                                              etsi_its_cpm_ts_msgs::access::getZDimensionOfPerceivedObject(cpm_obj));
+
+    object_list.objects.push_back(obj);
   }
 }
 
@@ -466,7 +498,8 @@ void cpm2objectlist(const etsi_its_cpm_ts_msgs::msg::CollectivePerceptionMessage
                     perception_msgs::msg::ObjectList &object_list, tf2_ros::Buffer &tf_buffer_,
                     const std::string &target_frame) {
   cpm2objectlist(cpm, object_list);
-  if (target_frame == object_list.header.frame_id) return;  // No need to transform if the target frame is the same as the current frame
+  if (target_frame == object_list.header.frame_id)
+    return;  // No need to transform if the target frame is the same as the current frame
   try {
     object_list = tf_buffer_.transform(object_list, target_frame, tf2::durationFromSec(0.01));
   } catch (const tf2::TransformException &ex) {
@@ -545,7 +578,8 @@ void objectlist2cpm(const perception_msgs::msg::ObjectList &objectlist_raw,
     geometry_msgs::msg::PointStamped utm_position;
     utm_position.header.frame_id = objectlist->header.frame_id;
     utm_position.point = perception_msgs::object_access::getPosition(objectlist->objects[i].state);
-    etsi_its_cpm_ts_msgs::access::initPerceivedObjectWithUTMPosition(collective_perception_message, percieved_object, utm_position, 0);
+    etsi_its_cpm_ts_msgs::access::initPerceivedObjectWithUTMPosition(collective_perception_message, percieved_object,
+                                                                     utm_position, 0);
 
     // set id of object
     etsi_its_cpm_ts_msgs::access::setIdOfPerceivedObject(percieved_object, objectlist->objects[i].id);
