@@ -12,7 +12,7 @@
 namespace ad2etsi {
 
 void cam2egodata(const etsi_its_cam_msgs::msg::CAM &cam, perception_msgs::msg::EgoData &ego_data,
-                 uint64_t now_in_seconds, int zone, bool is_northp) {
+                 uint64_t now_in_seconds) {
   // Set Header
   etsi_its_cam_msgs::msg::GenerationDeltaTime generation_delta_time =
       etsi_its_cam_msgs::access::getGenerationDeltaTime(cam);
@@ -78,7 +78,7 @@ void cam2egodata(const etsi_its_cam_msgs::msg::CAM &cam, perception_msgs::msg::E
   ego_data.width = width;
 
   // Set Position
-  geometry_msgs::msg::PointStamped point_stamped_utm = etsi_its_cam_msgs::access::getUTMPosition(cam, zone, is_northp);
+  geometry_msgs::msg::PointStamped point_stamped_utm = etsi_its_cam_msgs::access::getUTMPosition(cam);
   ego_data.header.frame_id = point_stamped_utm.header.frame_id;  // Should be utm_32N
   RCLCPP_DEBUG_STREAM(rclcpp::get_logger("ad2etsi_converter_node"), "C->E: UTM E: " << point_stamped_utm.point.x);
   RCLCPP_DEBUG_STREAM(rclcpp::get_logger("ad2etsi_converter_node"), "C->E: UTM N: " << point_stamped_utm.point.y);
@@ -130,7 +130,7 @@ void cam2egodata(const etsi_its_cam_msgs::msg::CAM &cam, perception_msgs::msg::E
 
   //   for(size_t i = 0; i < path_positions.size(); i++) {
 
-  //     geometry_msgs::msg::PointStamped point_stamped_utm_path_temp  = etsi_its_cam_msgs::access::getUTMPosition(path_positions[i], zone, is_northp);
+  //     geometry_msgs::msg::PointStamped point_stamped_utm_path_temp  = etsi_its_cam_msgs::access::getUTMPosition(path_positions[i]);
   //     geometry_msgs::msg::PointStamped point_stamped_path_temp;
 
   //     perception_msgs::msg::ObjectState state;
@@ -177,9 +177,8 @@ void cam2egodata(const etsi_its_cam_msgs::msg::CAM &cam, perception_msgs::msg::E
 }
 
 void cam2egodata(const etsi_its_cam_msgs::msg::CAM &cam, perception_msgs::msg::EgoData &ego_data,
-                 uint64_t now_in_seconds, tf2_ros::Buffer &tf_buffer_, const std::string &target_frame, int zone,
-                 bool is_northp) {
-  cam2egodata(cam, ego_data, now_in_seconds, zone, is_northp);
+                 uint64_t now_in_seconds, tf2_ros::Buffer &tf_buffer_, const std::string &target_frame) {
+  cam2egodata(cam, ego_data, now_in_seconds);
 
   if (target_frame == ego_data.header.frame_id) {
     return;  // No need to transform if the target frame is the same as the current frame
