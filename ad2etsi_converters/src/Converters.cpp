@@ -541,8 +541,11 @@ void objectlist2cpm(const perception_msgs::msg::ObjectList &objectlist_raw,
     etsi_its_cpm_ts_msgs::msg::PerceivedObject percieved_object;
 
     // init perceived object with mandatory fields (position and delta time)
-    geometry_msgs::msg::Point position = perception_msgs::object_access::getPosition(objectlist->objects[i].state);
-    etsi_its_cpm_ts_msgs::access::initPerceivedObject(percieved_object, position, 0);
+
+    geometry_msgs::msg::PointStamped utm_position;
+    utm_position.header.frame_id = objectlist->header.frame_id;
+    utm_position.point = perception_msgs::object_access::getPosition(objectlist->objects[i].state);
+    etsi_its_cpm_ts_msgs::access::initPerceivedObjectWithUTMPosition(collective_perception_message, percieved_object, utm_position, 0);
 
     // set id of object
     etsi_its_cpm_ts_msgs::access::setIdOfPerceivedObject(percieved_object, objectlist->objects[i].id);
