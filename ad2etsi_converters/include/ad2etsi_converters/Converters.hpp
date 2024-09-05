@@ -11,7 +11,7 @@
 #include <perception_msgs/msg/ego_data.hpp>
 #include <perception_msgs/msg/object_list.hpp>
 
-#include <tf2_geometry_msgs/tf2_geometry_msgs.h>
+#include <tf2_geometry_msgs/tf2_geometry_msgs.hpp>
 #include <tf2_ros/buffer.h>
 #include <tf2_ros/transform_listener.h>
 #include <tf2_perception_msgs/tf2_perception_msgs.hpp>
@@ -37,8 +37,12 @@ void egodata2cam(const perception_msgs::msg::EgoData &ego_data, etsi_its_cam_msg
                  tf2_ros::Buffer &tf_buffer_, int zone = 32, bool is_northp = true);
 
 void cpm2objectlist(const etsi_its_cpm_ts_msgs::msg::CollectivePerceptionMessage &cpm,
-                    perception_msgs::msg::ObjectList &object_list, tf2_ros::Buffer &tf_buffer_, int zone = 32,
-                    bool is_northp = true);
+                    perception_msgs::msg::ObjectList &object_list);
+
+void cpm2objectlist(const etsi_its_cpm_ts_msgs::msg::CollectivePerceptionMessage &cpm,
+                    perception_msgs::msg::ObjectList &object_list, tf2_ros::Buffer &tf_buffer_,
+                    const std::string &target_frame);
+
 void objectlist2cpm(const perception_msgs::msg::ObjectList &object_list,
                     etsi_its_cpm_ts_msgs::msg::CollectivePerceptionMessage &collective_perception_message,
                     tf2_ros::Buffer &tf_buffer_, int zone = 32, bool is_northp = true);
