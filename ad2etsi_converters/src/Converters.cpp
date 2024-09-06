@@ -423,8 +423,6 @@ void egodata2cam(const perception_msgs::msg::EgoData &ego_data_raw, etsi_its_cam
 
 void cpm2objectlist(const etsi_its_cpm_ts_msgs::msg::CollectivePerceptionMessage &cpm,
                     perception_msgs::msg::ObjectList &object_list) {
-  RCLCPP_INFO(rclcpp::get_logger("ad2etsi_converter_node"), "CONVERTING CPM TO Objectlist");
-
   // get timestamp
   uint64_t unix_nanoseconds = etsi_its_cpm_ts_msgs::access::getUnixNanosecondsFromReferenceTime(
       etsi_its_cpm_ts_msgs::access::getReferenceTime(cpm));
@@ -457,10 +455,12 @@ void cpm2objectlist(const etsi_its_cpm_ts_msgs::msg::CollectivePerceptionMessage
     perception_msgs::object_access::setPosition(obj, utm_position.point);
     perception_msgs::object_access::setOrientation(
         obj, etsi_its_cpm_ts_msgs::access::getOrientationOfPerceivedObject(cpm_obj));
-    perception_msgs::object_access::setVelocity(
-        obj, etsi_its_cpm_ts_msgs::access::getCartesianVelocityOfPerceivedObject(cpm_obj));
-    perception_msgs::object_access::setAcceleration(
-        obj, etsi_its_cpm_ts_msgs::access::getCartesianAccelerationOfPerceivedObject(cpm_obj));
+    perception_msgs::object_access::setVelocityXYZYaw(
+        obj, etsi_its_cpm_ts_msgs::access::getCartesianVelocityOfPerceivedObject(cpm_obj),
+        etsi_its_cpm_ts_msgs::access::getYawOfPerceivedObject(cpm_obj));
+    perception_msgs::object_access::setAccelerationXYZYaw(
+        obj, etsi_its_cpm_ts_msgs::access::getCartesianVelocityOfPerceivedObject(cpm_obj),
+        etsi_its_cpm_ts_msgs::access::getYawOfPerceivedObject(cpm_obj));
     perception_msgs::object_access::setYawRate(obj, etsi_its_cpm_ts_msgs::access::getYawRateOfPerceivedObject(cpm_obj));
     perception_msgs::object_access::setLength(obj,
                                               etsi_its_cpm_ts_msgs::access::getXDimensionOfPerceivedObject(cpm_obj));
@@ -492,8 +492,6 @@ void cpm2objectlist(const etsi_its_cpm_ts_msgs::msg::CollectivePerceptionMessage
 void objectlist2cpm(const perception_msgs::msg::ObjectList &objectlist_raw,
                     etsi_its_cpm_ts_msgs::msg::CollectivePerceptionMessage &collective_perception_message,
                     tf2_ros::Buffer &tf_buffer_, int zone, bool is_northp) {
-  RCLCPP_INFO(rclcpp::get_logger("ad2etsi_converter_node"), "CONVERTING Objectlist TO CPM");
-
   // set header
   int station_id = 1;  // TODO: make configurable or random
   etsi_its_cpm_ts_msgs::access::setItsPduHeader(collective_perception_message, station_id /*, protocol_version = 0*/);
@@ -563,18 +561,18 @@ void objectlist2cpm(const perception_msgs::msg::ObjectList &objectlist_raw,
     // set id of object
     etsi_its_cpm_ts_msgs::access::setIdOfPerceivedObject(percieved_object, objectlist->objects[i].id);
 
+    // set yaw of object
+    double yaw = perception_msgs::object_access::getYaw(objectlist->objects[i].state);
+    etsi_its_cpm_ts_msgs::access::setYawOfPerceivedObject(percieved_object, yaw);
+
     // set velocity of object
-    geometry_msgs::msg::Vector3 velocity = perception_msgs::object_access::getVelocity(objectlist->objects[i].state);
+    geometry_msgs::msg::Vector3 velocity = perception_msgs::object_access::getVelocityXYZ(objectlist->objects[i].state);
     etsi_its_cpm_ts_msgs::access::setVelocityOfPerceivedObject(percieved_object, velocity);
 
     // set acceleration of object
     geometry_msgs::msg::Vector3 acceleration =
-        perception_msgs::object_access::getAcceleration(objectlist->objects[i].state);
+        perception_msgs::object_access::getAccelerationXYZ(objectlist->objects[i].state);
     etsi_its_cpm_ts_msgs::access::setAccelerationOfPerceivedObject(percieved_object, acceleration);
-
-    // set yaw of object
-    double yaw = perception_msgs::object_access::getYaw(objectlist->objects[i].state);
-    etsi_its_cpm_ts_msgs::access::setYawOfPerceivedObject(percieved_object, yaw);
 
     // set yaw rate of object
     double yaw_rate = perception_msgs::object_access::getYawRate(objectlist->objects[i].state);
