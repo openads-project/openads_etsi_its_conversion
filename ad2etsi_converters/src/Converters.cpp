@@ -457,27 +457,6 @@ void cpm2objectlist(const etsi_its_cpm_ts_msgs::msg::CollectivePerceptionMessage
     perception_msgs::object_access::setPosition(obj, utm_position.point);
     perception_msgs::object_access::setOrientation(
         obj, etsi_its_cpm_ts_msgs::access::getOrientationOfPerceivedObject(cpm_obj));
-
-    uint16_t yaw_value = etsi_its_cpm_ts_msgs::access::getCartesianAngle(cpm_obj.angles.z_angle);
-    RCLCPP_INFO_STREAM(rclcpp::get_logger("test_logger_angle"), " Yaw Value in degree> " << yaw_value);
-    double yaw_value_as_double = yaw_value;
-    RCLCPP_INFO_STREAM(rclcpp::get_logger("test_logger_angle"), " Yaw Value as double in degree> " << yaw_value_as_double);
-    double yaw_value_in_rad = ((yaw_value / 180)-180) * M_PI;
-    RCLCPP_INFO_STREAM(rclcpp::get_logger("test_logger_angle"), " Yaw Value in Rad> " << yaw_value_in_rad);
-
-    perception_msgs::object_access::setYaw(obj, yaw_value_in_rad);
-
-    //debugging
-    geometry_msgs::msg::Quaternion q = etsi_its_cpm_ts_msgs::access::getOrientationOfPerceivedObject(cpm_obj);
-    tf2::Quaternion q_tf;
-    tf2::fromMsg(q, q_tf);
-    double roll, pitch, yaw;
-    tf2::Matrix3x3(q_tf).getRPY(roll, pitch, yaw);
-    // info logger for orientation
-    // RCLCPP_INFO_STREAM(rclcpp::get_logger("ad2etsi_converter_node"),
-    //                    "Object " << i << " orientation: roll: " << roll << " pitch: " << pitch << " yaw: " << yaw);
-    //end debugging
-
     perception_msgs::object_access::setVelocity(
         obj, etsi_its_cpm_ts_msgs::access::getCartesianVelocityOfPerceivedObject(cpm_obj));
     perception_msgs::object_access::setAcceleration(
