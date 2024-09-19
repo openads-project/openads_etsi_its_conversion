@@ -459,15 +459,13 @@ void cpm2objectlist(const etsi_its_cpm_ts_msgs::msg::CollectivePerceptionMessage
         obj, etsi_its_cpm_ts_msgs::access::getCartesianVelocityOfPerceivedObject(cpm_obj),
         etsi_its_cpm_ts_msgs::access::getYawOfPerceivedObject(cpm_obj));
     perception_msgs::object_access::setAccelerationXYZYaw(
-        obj, etsi_its_cpm_ts_msgs::access::getCartesianVelocityOfPerceivedObject(cpm_obj),
+        obj, etsi_its_cpm_ts_msgs::access::getCartesianAccelerationOfPerceivedObject(cpm_obj),
         etsi_its_cpm_ts_msgs::access::getYawOfPerceivedObject(cpm_obj));
     perception_msgs::object_access::setYawRate(obj, etsi_its_cpm_ts_msgs::access::getYawRateOfPerceivedObject(cpm_obj));
-    perception_msgs::object_access::setLength(obj,
-                                              etsi_its_cpm_ts_msgs::access::getXDimensionOfPerceivedObject(cpm_obj));
-    perception_msgs::object_access::setWidth(obj,
-                                             etsi_its_cpm_ts_msgs::access::getYDimensionOfPerceivedObject(cpm_obj));
-    perception_msgs::object_access::setHeight(obj,
-                                              etsi_its_cpm_ts_msgs::access::getZDimensionOfPerceivedObject(cpm_obj));
+    geometry_msgs::msg::Vector3 dimensions = etsi_its_cpm_ts_msgs::access::getDimensionsOfPerceivedObject(cpm_obj);
+    perception_msgs::object_access::setLength(obj, dimensions.x);
+    perception_msgs::object_access::setWidth(obj, dimensions.y);
+    perception_msgs::object_access::setHeight(obj, dimensions.z);
 
     object_list.objects.push_back(obj);
   }
