@@ -1,7 +1,14 @@
-ad2etsi_converter_node:
+/**:
   ros__parameters:
     startup_state: 3
     use_sim_time: true
-    zone: 32
-    is_northp: true
-    ego_target_frame: map
+
+    ego_data:
+      utm_zone: 32
+      is_northp: true
+      target_frame_id: map
+
+    object_list:
+      utm_zone: 32
+      is_northp: true
+      target_frame_id: map

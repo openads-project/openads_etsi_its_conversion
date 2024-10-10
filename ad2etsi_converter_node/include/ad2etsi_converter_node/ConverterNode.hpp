@@ -78,9 +78,13 @@ class ConverterNode : public rclcpp_lifecycle::LifecycleNode {
   std::unique_ptr<tf2_ros::Buffer> tf_buffer_;
   std::shared_ptr<tf2_ros::TransformListener> tf_listener_;
 
-  int zone_{32};
-  bool is_northp_{true};
-  std::string ego_target_frame_{"map"};
+  uint8_t egodata_utm_zone_ = 32;
+  bool egodata_is_northp_ = true;
+  std::string egodata_target_frame_id_ = "utm_32N";
+
+  uint8_t objectlist_utm_zone_ = 32;
+  bool objectlist_is_northp_ = true;
+  std::string objectlist_target_frame_id_ = "utm_32N";
 };
 
 }  // namespace ad2etsi
