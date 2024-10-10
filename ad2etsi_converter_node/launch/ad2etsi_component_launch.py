@@ -17,21 +17,21 @@ def generate_launch_description():
         LaunchConfiguration('params')
     ])
 
-    node_name_default = 'ad2etsi_converter_node'
-    node_name_arg = DeclareLaunchArgument('node_name',
-                                          default_value=node_name_default)
+    node_name_arg = DeclareLaunchArgument('node_name', default_value='ad2etsi_converter_node')
 
     cam_in_arg = DeclareLaunchArgument('cam_in', default_value='~/cam_in')
     cam_out_arg = DeclareLaunchArgument('cam_out', default_value='~/cam_out')
-    egodata_in_arg = DeclareLaunchArgument('egodata_in',
-                                           default_value='~/egodata_in')
-    egodata_out_arg = DeclareLaunchArgument('egodata_out',
-                                            default_value='~/egodata_out')
-    startup_state_arg = DeclareLaunchArgument('startup_state',
-                                              default_value='None')
+    egodata_in_arg = DeclareLaunchArgument('egodata_in', default_value='~/egodata_in')
+    egodata_out_arg = DeclareLaunchArgument('egodata_out', default_value='~/egodata_out')
+    cpm_in_arg = DeclareLaunchArgument('cpm_in', default_value='~/cpm_in')
+    cpm_out_arg = DeclareLaunchArgument('cpm_out', default_value='~/cpm_out')
+    objectlist_in_arg = DeclareLaunchArgument('objectlist_in', default_value='~/objectlist_in')
+    objectlist_out_arg = DeclareLaunchArgument('objectlist_out', default_value='~/objectlist_out')
+    
+    startup_state_arg = DeclareLaunchArgument('startup_state', default_value='None')
 
-    composable_node_container_arg = DeclareLaunchArgument(
-        'composable_node_container', default_value='own')
+    composable_node_container_arg = DeclareLaunchArgument('composable_node_container', default_value='own')
+
     composable_node = ComposableNode(
         package='ad2etsi_converter_node',
         plugin='ad2etsi::'
@@ -41,7 +41,11 @@ def generate_launch_description():
         remappings=[('~/cam_in', LaunchConfiguration('cam_in')),
                     ('~/cam_out', LaunchConfiguration('cam_out')),
                     ('~/egodata_in', LaunchConfiguration('egodata_in')),
-                    ('~/egodata_out', LaunchConfiguration('egodata_out'))],
+                    ('~/egodata_out', LaunchConfiguration('egodata_out')),
+                    ('~/cpm_in', LaunchConfiguration('cpm_in')),
+                    ('~/cpm_out', LaunchConfiguration('cpm_out')),
+                    ('~/objectlist_in', LaunchConfiguration('objectlist_in')),
+                    ('~/objectlist_out', LaunchConfiguration('objectlist_out'))],
         extra_arguments=[{
             'use_intra_process_comms': True
         }])
@@ -71,6 +75,7 @@ def generate_launch_description():
 
     return LaunchDescription([
         params_arg, node_name_arg, cam_in_arg, cam_out_arg, egodata_in_arg,
-        egodata_out_arg, startup_state_arg, composable_node_container_arg,
+        egodata_out_arg, cpm_in_arg, cpm_out_arg, objectlist_in_arg,
+        objectlist_out_arg, startup_state_arg, composable_node_container_arg,
         container_group
     ])
