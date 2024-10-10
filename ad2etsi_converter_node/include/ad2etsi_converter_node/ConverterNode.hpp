@@ -21,16 +21,6 @@ class ConverterNode : public rclcpp_lifecycle::LifecycleNode {
   explicit ConverterNode(const rclcpp::NodeOptions &options);
 
  protected:
-  // constants
-  static const std::string kInputTopicCam;
-  static const std::string kOutputTopicCam;
-  static const std::string kInputTopicEgoData;
-  static const std::string kOutputTopicEgoData;
-  static const std::string kOutputTopicObjectList;
-  static const std::string kInputTopicObjectList;
-  static const std::string kOutputTopicCollectivePerceptionMessage;
-  static const std::string kInputTopicCollectivePerceptionMessage;
-
   rclcpp_lifecycle::node_interfaces::LifecycleNodeInterface::CallbackReturn on_configure(
       const rclcpp_lifecycle::State &state) override;
   rclcpp_lifecycle::node_interfaces::LifecycleNodeInterface::CallbackReturn on_activate(
@@ -43,6 +33,16 @@ class ConverterNode : public rclcpp_lifecycle::LifecycleNode {
       const rclcpp_lifecycle::State &state) override;
 
  private:
+  // constants
+  const std::string kInputTopicCam = "~/cam_in";
+  const std::string kOutputTopicCam = "~/cam_out";
+  const std::string kInputTopicEgoData = "~/egodata_in";
+  const std::string kOutputTopicEgoData = "~/egodata_out";
+  const std::string kInputTopicCollectivePerceptionMessage = "~/cpm_in";
+  const std::string kOutputTopicCollectivePerceptionMessage = "~/cpm_out";
+  const std::string kInputTopicObjectList = "~/objectlist_in";
+  const std::string kOutputTopicObjectList = "~/objectlist_out";
+
   template <typename T>
   void declareAndLoadParameter(const std::string &name, T &param, const std::string &description,
                                const bool add_to_auto_reconfigurable_params = true, const bool is_required = false,
@@ -66,9 +66,9 @@ class ConverterNode : public rclcpp_lifecycle::LifecycleNode {
 
   rclcpp_lifecycle::LifecyclePublisher<etsi_its_cam_msgs::msg::CAM>::SharedPtr cam_publisher_;
   rclcpp_lifecycle::LifecyclePublisher<perception_msgs::msg::EgoData>::SharedPtr egodata_publisher_;
-  rclcpp_lifecycle::LifecyclePublisher<perception_msgs::msg::ObjectList>::SharedPtr objectlist_publisher_;
   rclcpp_lifecycle::LifecyclePublisher<etsi_its_cpm_ts_msgs::msg::CollectivePerceptionMessage>::SharedPtr
       cpm_publisher_;
+  rclcpp_lifecycle::LifecyclePublisher<perception_msgs::msg::ObjectList>::SharedPtr objectlist_publisher_;
 
   rclcpp::Subscription<etsi_its_cam_msgs::msg::CAM>::SharedPtr cam_subscriber_;
   rclcpp::Subscription<perception_msgs::msg::EgoData>::SharedPtr egodata_subscriber_;
@@ -78,9 +78,9 @@ class ConverterNode : public rclcpp_lifecycle::LifecycleNode {
   std::unique_ptr<tf2_ros::Buffer> tf_buffer_;
   std::shared_ptr<tf2_ros::TransformListener> tf_listener_;
 
-  int zone{32};
-  bool is_northp{true};
-  std::string ego_target_frame{"map"};
+  int zone_{32};
+  bool is_northp_{true};
+  std::string ego_target_frame_{"map"};
 };
 
 }  // namespace ad2etsi
