@@ -489,9 +489,8 @@ void cpm2objectlist(const etsi_its_cpm_ts_msgs::msg::CollectivePerceptionMessage
 
 void objectlist2cpm(const perception_msgs::msg::ObjectList &objectlist_raw,
                     etsi_its_cpm_ts_msgs::msg::CollectivePerceptionMessage &collective_perception_message,
-                    tf2_ros::Buffer &tf_buffer_, int zone, bool is_northp) {
+                    tf2_ros::Buffer &tf_buffer_, int zone, bool is_northp, uint32_t station_id) {
   // set header
-  int station_id = 1;  // TODO: make configurable or random
   etsi_its_cpm_ts_msgs::access::setItsPduHeader(collective_perception_message, station_id /*, protocol_version = 0*/);
 
   // set reference position

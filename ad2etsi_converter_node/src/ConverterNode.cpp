@@ -1,6 +1,7 @@
 #include "ad2etsi_converter_node/ConverterNode.hpp"
 
 #include <math.h>
+#include <random>
 
 #include <chrono>
 #include <functional>
@@ -136,6 +137,14 @@ void ConverterNode::setup() {
   cpm_publisher_ = this->create_publisher<etsi_its_cpm_ts_msgs::msg::CollectivePerceptionMessage>(
       kOutputTopicCollectivePerceptionMessage, 10);
   objectlist_publisher_ = this->create_publisher<perception_msgs::msg::ObjectList>(kOutputTopicObjectList, 10);
+
+  // init objectlist_station_id_ with a random value if not set via parameter
+  if (objectlist_station_id_ < 0) {
+    std::random_device rd;
+    std::mt19937 gen{rd()};
+    std::uniform_int_distribution<uint32_t> dis{0, std::numeric_limits<uint32_t>::max()};
+    objectlist_station_id_ = dis(gen);
+  }
 }
 
 /**
@@ -220,7 +229,7 @@ void ConverterNode::objectListCallback(perception_msgs::msg::ObjectList::ConstSh
       std::make_unique<etsi_its_cpm_ts_msgs::msg::CollectivePerceptionMessage>();
   try {
     ad2etsi::objectlist2cpm(*msg, *collective_perception_message, *tf_buffer_.get(), objectlist_utm_zone_,
-                            objectlist_is_northp_);
+                            objectlist_is_northp_, objectlist_station_id_);
     cpm_publisher_->publish(std::move(collective_perception_message));
   } catch (const std::exception& e) {
     RCLCPP_ERROR(this->get_logger(), "Error converting ObjectList to CPM: %s", e.what());
@@ -267,6 +276,8 @@ rclcpp_lifecycle::node_interfaces::LifecycleNodeInterface::CallbackReturn Conver
                           "UTM zone of ObjectList. Required for conversion from ObjectList to CPM");
   declareAndLoadParameter("object_list.is_northp", objectlist_is_northp_,
                           "Is ObjectList in northern hemisphere? Required for conversion from ObjectList to CPM");
+  declareAndLoadParameter("object_list.station_id", objectlist_station_id_,
+                          "StationId of the instance publishing the ObjectList (uint32). Defaults to a random number.");
   declareAndLoadParameter("object_list.target_frame_id", objectlist_target_frame_id_,
                           "Target frame for conversion from CPM to ObjectList. Defaults to 'utm_32N'.");
   setup();

@@ -37,7 +37,7 @@ void cpm2objectlist(const etsi_its_cpm_ts_msgs::msg::CollectivePerceptionMessage
 
 void objectlist2cpm(const perception_msgs::msg::ObjectList &object_list,
                     etsi_its_cpm_ts_msgs::msg::CollectivePerceptionMessage &collective_perception_message,
-                    tf2_ros::Buffer &tf_buffer_, int zone = 32, bool is_northp = true);
+                    tf2_ros::Buffer &tf_buffer_, int zone = 32, bool is_northp = true, uint32_t station_id = 0);
 
 using st = etsi_its_cam_msgs::msg::StationType;
 using oc = perception_msgs::msg::ObjectClassification;

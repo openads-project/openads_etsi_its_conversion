@@ -11,4 +11,5 @@
     object_list:
       utm_zone: 32
       is_northp: true
+      station_id: 1234      # station id of the instance publishing the object list (uint32); default: random
       target_frame_id: map  # default: utm_{utm_zone}{N|S}
