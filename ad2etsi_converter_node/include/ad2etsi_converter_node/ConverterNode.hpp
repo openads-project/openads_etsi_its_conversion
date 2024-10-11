@@ -88,7 +88,7 @@ class ConverterNode : public rclcpp_lifecycle::LifecycleNode {
   bool objectlist_is_northp_ = true;
   int objectlist_station_id_ = -1; // will be set to a random value if not set via parameter
   std::string objectlist_target_frame_id_ =
-      "utm" + std::to_string(objectlist_utm_zone_) + (objectlist_is_northp_ ? "N" : "S");
+      "utm_" + std::to_string(objectlist_utm_zone_) + (objectlist_is_northp_ ? "N" : "S");
 };
 
 }  // namespace ad2etsi
