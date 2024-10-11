@@ -6,9 +6,9 @@
     ego_data:
       utm_zone: 32
       is_northp: true
-      target_frame_id: map
+      target_frame_id: map  # default: utm_{utm_zone}{N|S}
 
     object_list:
       utm_zone: 32
       is_northp: true
-      target_frame_id: map
+      target_frame_id: map  # default: utm_{utm_zone}{N|S}

@@ -27,7 +27,7 @@ def generate_launch_description():
     cpm_out_arg = DeclareLaunchArgument('cpm_out', default_value='~/cpm_out')
     objectlist_in_arg = DeclareLaunchArgument('objectlist_in', default_value='~/objectlist_in')
     objectlist_out_arg = DeclareLaunchArgument('objectlist_out', default_value='~/objectlist_out')
-    
+
     startup_state_arg = DeclareLaunchArgument('startup_state', default_value='None')
 
     composable_node_container_arg = DeclareLaunchArgument('composable_node_container', default_value='own')

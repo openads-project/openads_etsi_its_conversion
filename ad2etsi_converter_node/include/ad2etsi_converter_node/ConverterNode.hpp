@@ -80,11 +80,12 @@ class ConverterNode : public rclcpp_lifecycle::LifecycleNode {
 
   uint8_t egodata_utm_zone_ = 32;
   bool egodata_is_northp_ = true;
-  std::string egodata_target_frame_id_ = "utm_32N";
+  std::string egodata_target_frame_id_ = "utm" + std::to_string(egodata_utm_zone_) + (egodata_is_northp_ ? "N" : "S");
 
   uint8_t objectlist_utm_zone_ = 32;
   bool objectlist_is_northp_ = true;
-  std::string objectlist_target_frame_id_ = "utm_32N";
+  std::string objectlist_target_frame_id_ =
+      "utm" + std::to_string(objectlist_utm_zone_) + (objectlist_is_northp_ ? "N" : "S");
 };
 
 }  // namespace ad2etsi

@@ -219,7 +219,8 @@ void ConverterNode::objectListCallback(perception_msgs::msg::ObjectList::ConstSh
   etsi_its_cpm_ts_msgs::msg::CollectivePerceptionMessage::UniquePtr collective_perception_message =
       std::make_unique<etsi_its_cpm_ts_msgs::msg::CollectivePerceptionMessage>();
   try {
-    ad2etsi::objectlist2cpm(*msg, *collective_perception_message, *tf_buffer_.get(), objectlist_utm_zone_, objectlist_is_northp_);
+    ad2etsi::objectlist2cpm(*msg, *collective_perception_message, *tf_buffer_.get(), objectlist_utm_zone_,
+                            objectlist_is_northp_);
     cpm_publisher_->publish(std::move(collective_perception_message));
   } catch (const std::exception& e) {
     RCLCPP_ERROR(this->get_logger(), "Error converting ObjectList to CPM: %s", e.what());
@@ -256,12 +257,18 @@ void ConverterNode::cleanUp() {
 rclcpp_lifecycle::node_interfaces::LifecycleNodeInterface::CallbackReturn ConverterNode::on_configure(
     const rclcpp_lifecycle::State& state) {
   RCLCPP_INFO(get_logger(), "on_configure() is called from state %s.", state.label().c_str());
-  declareAndLoadParameter("ego_data.utm_zone", egodata_utm_zone_, "UTM zone of EgoData. Required for conversion from EgoData to CAM");
-  declareAndLoadParameter("ego_data.is_northp", egodata_is_northp_, "Is EgoData in northern hemisphere? Required for conversion from EgoData to CAM");
-  declareAndLoadParameter("ego_data.target_frame_id", egodata_target_frame_id_, "Target frame for conversion from CAM to EgoData. Defaults to 'utm_32N'.");
-  declareAndLoadParameter("object_list.utm_zone", objectlist_utm_zone_, "UTM zone of ObjectList. Required for conversion from ObjectList to CPM");
-  declareAndLoadParameter("object_list.is_northp", objectlist_is_northp_, "Is ObjectList in northern hemisphere? Required for conversion from ObjectList to CPM");
-  declareAndLoadParameter("object_list.target_frame_id", objectlist_target_frame_id_, "Target frame for conversion from CPM to ObjectList. Defaults to 'utm_32N'.");
+  declareAndLoadParameter("ego_data.utm_zone", egodata_utm_zone_,
+                          "UTM zone of EgoData. Required for conversion from EgoData to CAM");
+  declareAndLoadParameter("ego_data.is_northp", egodata_is_northp_,
+                          "Is EgoData in northern hemisphere? Required for conversion from EgoData to CAM");
+  declareAndLoadParameter("ego_data.target_frame_id", egodata_target_frame_id_,
+                          "Target frame for conversion from CAM to EgoData. Defaults to 'utm_32N'.");
+  declareAndLoadParameter("object_list.utm_zone", objectlist_utm_zone_,
+                          "UTM zone of ObjectList. Required for conversion from ObjectList to CPM");
+  declareAndLoadParameter("object_list.is_northp", objectlist_is_northp_,
+                          "Is ObjectList in northern hemisphere? Required for conversion from ObjectList to CPM");
+  declareAndLoadParameter("object_list.target_frame_id", objectlist_target_frame_id_,
+                          "Target frame for conversion from CPM to ObjectList. Defaults to 'utm_32N'.");
   setup();
 
   return rclcpp_lifecycle::node_interfaces::LifecycleNodeInterface::CallbackReturn::SUCCESS;
