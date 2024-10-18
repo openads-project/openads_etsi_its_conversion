@@ -1,5 +1,7 @@
 #pragma once
 
+#include <random>
+
 #include <ad2etsi_converters/Converters.hpp>
 
 #include <lifecycle_msgs/msg/transition.hpp>
@@ -21,12 +23,6 @@ class ConverterNode : public rclcpp_lifecycle::LifecycleNode {
   explicit ConverterNode(const rclcpp::NodeOptions &options);
 
  protected:
-  // constants
-  static const std::string kInputTopicCam;
-  static const std::string kOutputTopicCam;
-  static const std::string kInputTopicEgoData;
-  static const std::string kOutputTopicEgoData;
-
   rclcpp_lifecycle::node_interfaces::LifecycleNodeInterface::CallbackReturn on_configure(
       const rclcpp_lifecycle::State &state) override;
   rclcpp_lifecycle::node_interfaces::LifecycleNodeInterface::CallbackReturn on_activate(
@@ -39,6 +35,16 @@ class ConverterNode : public rclcpp_lifecycle::LifecycleNode {
       const rclcpp_lifecycle::State &state) override;
 
  private:
+  // constants
+  const std::string kInputTopicCam = "~/cam_in";
+  const std::string kOutputTopicCam = "~/cam_out";
+  const std::string kInputTopicEgoData = "~/egodata_in";
+  const std::string kOutputTopicEgoData = "~/egodata_out";
+  const std::string kInputTopicCollectivePerceptionMessage = "~/cpm_in";
+  const std::string kOutputTopicCollectivePerceptionMessage = "~/cpm_out";
+  const std::string kInputTopicObjectList = "~/objectlist_in";
+  const std::string kOutputTopicObjectList = "~/objectlist_out";
+
   template <typename T>
   void declareAndLoadParameter(const std::string &name, T &param, const std::string &description,
                                const bool add_to_auto_reconfigurable_params = true, const bool is_required = false,
@@ -54,22 +60,35 @@ class ConverterNode : public rclcpp_lifecycle::LifecycleNode {
 
   void camCallback(etsi_its_cam_msgs::msg::CAM::ConstSharedPtr msg);
   void egoDataCallback(perception_msgs::msg::EgoData::ConstSharedPtr msg);
+  void cpmCallback(etsi_its_cpm_ts_msgs::msg::CollectivePerceptionMessage::ConstSharedPtr msg);
+  void objectListCallback(perception_msgs::msg::ObjectList::ConstSharedPtr msg);
 
   OnSetParametersCallbackHandle::SharedPtr parameters_callback_;
   std::vector<std::tuple<std::string, std::function<void(const rclcpp::Parameter &)>>> auto_reconfigurable_params_;
 
   rclcpp_lifecycle::LifecyclePublisher<etsi_its_cam_msgs::msg::CAM>::SharedPtr cam_publisher_;
   rclcpp_lifecycle::LifecyclePublisher<perception_msgs::msg::EgoData>::SharedPtr egodata_publisher_;
+  rclcpp_lifecycle::LifecyclePublisher<etsi_its_cpm_ts_msgs::msg::CollectivePerceptionMessage>::SharedPtr
+      cpm_publisher_;
+  rclcpp_lifecycle::LifecyclePublisher<perception_msgs::msg::ObjectList>::SharedPtr objectlist_publisher_;
 
   rclcpp::Subscription<etsi_its_cam_msgs::msg::CAM>::SharedPtr cam_subscriber_;
   rclcpp::Subscription<perception_msgs::msg::EgoData>::SharedPtr egodata_subscriber_;
+  rclcpp::Subscription<perception_msgs::msg::ObjectList>::SharedPtr objectlist_subscriber_;
+  rclcpp::Subscription<etsi_its_cpm_ts_msgs::msg::CollectivePerceptionMessage>::SharedPtr cpm_subscriber_;
 
   std::unique_ptr<tf2_ros::Buffer> tf_buffer_;
   std::shared_ptr<tf2_ros::TransformListener> tf_listener_;
 
-  int zone{32};
-  bool is_northp{true};
-  std::string ego_target_frame{"map"};
+  uint8_t egodata_utm_zone_ = 32;
+  bool egodata_is_northp_ = true;
+  std::string egodata_target_frame_id_ = "utm" + std::to_string(egodata_utm_zone_) + (egodata_is_northp_ ? "N" : "S");
+
+  uint8_t objectlist_utm_zone_ = 32;
+  bool objectlist_is_northp_ = true;
+  int objectlist_station_id_ = -1;  // will be set to a random value if not set via parameter
+  std::string objectlist_target_frame_id_ =
+      "utm_" + std::to_string(objectlist_utm_zone_) + (objectlist_is_northp_ ? "N" : "S");
 };
 
 }  // namespace ad2etsi
