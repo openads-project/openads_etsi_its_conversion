@@ -8,5 +8,5 @@ repositories:
     version: main
   etsi_its_messages:
     type: git
-    url: https://gitlab.ika.rwth-aachen.de/fb-fi/definitions/etsi_its_messages.git # TODO: switch back to github version
-    version: feature/cpm_utils
+    url: https://github.com/ika-rwth-aachen/etsi_its_messages.git
+    version: main
