@@ -190,7 +190,7 @@ Visualization Manager:
         Filter size: 10
         History Policy: Keep Last
         Reliability Policy: Reliable
-        Value: /ad2etsi_converter_node/egodata_out
+        Value: /ad2etsi_converter_node/ego_data_out
       Value: true
       Velocity arrow:
         Use velocity color: true
