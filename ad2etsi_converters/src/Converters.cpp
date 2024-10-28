@@ -563,7 +563,8 @@ void objectlist2cpm(const perception_msgs::msg::ObjectList &object_list_raw,
     etsi_its_cpm_ts_msgs::access::setYawOfPerceivedObject(percieved_object, yaw);
 
     // set velocity of object
-    geometry_msgs::msg::Vector3 velocity = perception_msgs::object_access::getVelocityXYZ(object_list->objects[i].state);
+    geometry_msgs::msg::Vector3 velocity =
+        perception_msgs::object_access::getVelocityXYZ(object_list->objects[i].state);
     etsi_its_cpm_ts_msgs::access::setVelocityOfPerceivedObject(percieved_object, velocity);
 
     // set acceleration of object
