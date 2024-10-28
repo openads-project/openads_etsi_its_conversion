@@ -544,7 +544,7 @@ void objectlist2cpm(const perception_msgs::msg::ObjectList &object_list_raw,
   etsi_its_cpm_ts_msgs::msg::WrappedCpmContainer percieved_object_container;
   etsi_its_cpm_ts_msgs::access::initPerceivedObjectContainer(percieved_object_container, object_list->objects.size());
 
-  for (int i = 0; i < object_list->objects.size(); ++i) {
+  for (auto i = 0; i < object_list->objects.size(); ++i) {
     etsi_its_cpm_ts_msgs::msg::PerceivedObject percieved_object;
 
     // init perceived object with mandatory fields (position and delta time)

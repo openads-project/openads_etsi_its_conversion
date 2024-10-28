@@ -179,7 +179,7 @@ void ConverterNode::camCallback(etsi_its_cam_msgs::msg::CAM::ConstSharedPtr msg)
   // convert the received message and publish the result
   perception_msgs::msg::EgoData::UniquePtr ego_data = std::make_unique<perception_msgs::msg::EgoData>();
   try {
-    ad2etsi::cam2ego_data(*msg, *ego_data, this->now().seconds(), *tf_buffer_.get(), ego_data_target_frame_id_);
+    ad2etsi::cam2egodata(*msg, *ego_data, this->now().seconds(), *tf_buffer_.get(), ego_data_target_frame_id_);
     ego_data_publisher_->publish(std::move(ego_data));
   } catch (const std::exception& e) {
     RCLCPP_ERROR(this->get_logger(), "Error converting CAM to EgoData: %s", e.what());
@@ -195,7 +195,7 @@ void ConverterNode::egoDataCallback(perception_msgs::msg::EgoData::ConstSharedPt
   // convert the received message and publish the result
   etsi_its_cam_msgs::msg::CAM::UniquePtr cam = std::make_unique<etsi_its_cam_msgs::msg::CAM>();
   try {
-    ad2etsi::ego_data2cam(*msg, *cam, *tf_buffer_.get(), ego_data_utm_zone_, ego_data_is_northp_);
+    ad2etsi::egodata2cam(*msg, *cam, *tf_buffer_.get(), ego_data_utm_zone_, ego_data_is_northp_);
     cam_publisher_->publish(std::move(cam));
   } catch (const std::exception& e) {
     RCLCPP_ERROR(this->get_logger(), "Error converting EgoData to CAM: %s", e.what());
@@ -211,7 +211,7 @@ void ConverterNode::cpmCallback(etsi_its_cpm_ts_msgs::msg::CollectivePerceptionM
   // convert the received message and publish the result
   perception_msgs::msg::ObjectList::UniquePtr object_list = std::make_unique<perception_msgs::msg::ObjectList>();
   try {
-    ad2etsi::cpm2object_list(*msg, *object_list, *tf_buffer_.get(), object_list_target_frame_id_);
+    ad2etsi::cpm2objectlist(*msg, *object_list, *tf_buffer_.get(), object_list_target_frame_id_);
     object_list_publisher_->publish(std::move(object_list));
   } catch (const std::exception& e) {
     RCLCPP_ERROR(this->get_logger(), "Error converting CPM to ObjectList: %s", e.what());
@@ -228,7 +228,7 @@ void ConverterNode::objectListCallback(perception_msgs::msg::ObjectList::ConstSh
   etsi_its_cpm_ts_msgs::msg::CollectivePerceptionMessage::UniquePtr collective_perception_message =
       std::make_unique<etsi_its_cpm_ts_msgs::msg::CollectivePerceptionMessage>();
   try {
-    ad2etsi::object_list2cpm(*msg, *collective_perception_message, *tf_buffer_.get(), object_list_utm_zone_,
+    ad2etsi::objectlist2cpm(*msg, *collective_perception_message, *tf_buffer_.get(), object_list_utm_zone_,
                             object_list_is_northp_, object_list_station_id_);
     cpm_publisher_->publish(std::move(collective_perception_message));
   } catch (const std::exception& e) {
