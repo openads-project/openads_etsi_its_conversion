@@ -34,7 +34,7 @@ etsi_its_cam_msgs::msg::CAM cam;
 // ...
 perception_msgs::msg::EgoData ego_data;
 auto now = this->now().seconds();
-ad2etsi::cam2ego_data(cam, ego_data, now);
+ad2etsi::cam2egodata(cam, ego_data, now);
 ```
 Note that this overload automatically produces an egoData in the UTM frame 32N. By providing a different `zone` and/or `is_northp`, you can modify this.
 If you want the result to be transformed into a totally different frame, you can use the other overload, that also requires a tf buffer.
@@ -45,7 +45,8 @@ The other way around, you always have to provide a tf buffer that knows the tran
 
 | AD type                                                                                                                                         | ETSI type                                                                                                                                           | ad2etsi                | etsi2ad                |
 |-------------------------------------------------------------------------------------------------------------------------------------------------|-----------------------------------------------------------------------------------------------------------------------------------------------------|------------------------|------------------------|
-| [EgoData](https://gitlab.ika.rwth-aachen.de/fb-fi/definitions/perception_interfaces/-/blob/main/perception_msgs/msg/EgoData.msg?ref_type=heads) | [CAM](https://gitlab.ika.rwth-aachen.de/fb-fi/definitions/etsi_its_messages/-/blob/main/etsi_its_msgs/etsi_its_cam_msgs/msg/CAM.msg?ref_type=heads) | `ad2etsi::ego_data2cam` | `ad2etsi::cam2ego_data` |
+| [EgoData](https://gitlab.ika.rwth-aachen.de/fb-fi/definitions/perception_interfaces/-/blob/main/perception_msgs/msg/EgoData.msg?ref_type=heads) | [CAM](https://github.com/ika-rwth-aachen/etsi_its_messages/tree/main/etsi_its_msgs/etsi_its_cam_msgs/msg/CAM.msg) | `ad2etsi::egodata2cam` | `ad2etsi::cam2egodata` |
+| [ObjectList](https://gitlab.ika.rwth-aachen.de/fb-fi/definitions/perception_interfaces/-/blob/main/perception_msgs/msg/ObjectList.msg?ref_type=heads) | [CPM](https://github.com/ika-rwth-aachen/etsi_its_messages/blob/main/etsi_its_msgs/etsi_its_cpm_ts_msgs/msg/CollectivePerceptionMessage.msg) | `ad2etsi::objectlist2cpm` | `ad2etsi::cpm2objectlist` |
 |                                                                                                                                                 |                                                                                                                                                     |                        |                        |
 |                                                                                                                                                 |                                                                                                                                                     |                        |                        |
 
