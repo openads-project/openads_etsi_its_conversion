@@ -38,12 +38,12 @@ class ConverterNode : public rclcpp_lifecycle::LifecycleNode {
   // constants
   const std::string kInputTopicCam = "~/cam_in";
   const std::string kOutputTopicCam = "~/cam_out";
-  const std::string kInputTopicEgoData = "~/egodata_in";
-  const std::string kOutputTopicEgoData = "~/egodata_out";
+  const std::string kInputTopicEgoData = "~/ego_data_in";
+  const std::string kOutputTopicEgoData = "~/ego_data_out";
   const std::string kInputTopicCollectivePerceptionMessage = "~/cpm_in";
   const std::string kOutputTopicCollectivePerceptionMessage = "~/cpm_out";
-  const std::string kInputTopicObjectList = "~/objectlist_in";
-  const std::string kOutputTopicObjectList = "~/objectlist_out";
+  const std::string kInputTopicObjectList = "~/object_list_in";
+  const std::string kOutputTopicObjectList = "~/object_list_out";
 
   template <typename T>
   void declareAndLoadParameter(const std::string &name, T &param, const std::string &description,
@@ -67,28 +67,29 @@ class ConverterNode : public rclcpp_lifecycle::LifecycleNode {
   std::vector<std::tuple<std::string, std::function<void(const rclcpp::Parameter &)>>> auto_reconfigurable_params_;
 
   rclcpp_lifecycle::LifecyclePublisher<etsi_its_cam_msgs::msg::CAM>::SharedPtr cam_publisher_;
-  rclcpp_lifecycle::LifecyclePublisher<perception_msgs::msg::EgoData>::SharedPtr egodata_publisher_;
+  rclcpp_lifecycle::LifecyclePublisher<perception_msgs::msg::EgoData>::SharedPtr ego_data_publisher_;
   rclcpp_lifecycle::LifecyclePublisher<etsi_its_cpm_ts_msgs::msg::CollectivePerceptionMessage>::SharedPtr
       cpm_publisher_;
-  rclcpp_lifecycle::LifecyclePublisher<perception_msgs::msg::ObjectList>::SharedPtr objectlist_publisher_;
+  rclcpp_lifecycle::LifecyclePublisher<perception_msgs::msg::ObjectList>::SharedPtr object_list_publisher_;
 
   rclcpp::Subscription<etsi_its_cam_msgs::msg::CAM>::SharedPtr cam_subscriber_;
-  rclcpp::Subscription<perception_msgs::msg::EgoData>::SharedPtr egodata_subscriber_;
-  rclcpp::Subscription<perception_msgs::msg::ObjectList>::SharedPtr objectlist_subscriber_;
+  rclcpp::Subscription<perception_msgs::msg::EgoData>::SharedPtr ego_data_subscriber_;
+  rclcpp::Subscription<perception_msgs::msg::ObjectList>::SharedPtr object_list_subscriber_;
   rclcpp::Subscription<etsi_its_cpm_ts_msgs::msg::CollectivePerceptionMessage>::SharedPtr cpm_subscriber_;
 
   std::unique_ptr<tf2_ros::Buffer> tf_buffer_;
   std::shared_ptr<tf2_ros::TransformListener> tf_listener_;
 
-  uint8_t egodata_utm_zone_ = 32;
-  bool egodata_is_northp_ = true;
-  std::string egodata_target_frame_id_ = "utm" + std::to_string(egodata_utm_zone_) + (egodata_is_northp_ ? "N" : "S");
+  uint8_t ego_data_utm_zone_ = 32;
+  bool ego_data_is_northp_ = true;
+  std::string ego_data_target_frame_id_ =
+      "utm" + std::to_string(ego_data_utm_zone_) + (ego_data_is_northp_ ? "N" : "S");
 
-  uint8_t objectlist_utm_zone_ = 32;
-  bool objectlist_is_northp_ = true;
-  int objectlist_station_id_ = -1;  // will be set to a random value if not set via parameter
-  std::string objectlist_target_frame_id_ =
-      "utm_" + std::to_string(objectlist_utm_zone_) + (objectlist_is_northp_ ? "N" : "S");
+  uint8_t object_list_utm_zone_ = 32;
+  bool object_list_is_northp_ = true;
+  int object_list_station_id_ = -1;  // will be set to a random value if not set via parameter
+  std::string object_list_target_frame_id_ =
+      "utm_" + std::to_string(object_list_utm_zone_) + (object_list_is_northp_ ? "N" : "S");
 };
 
 }  // namespace ad2etsi

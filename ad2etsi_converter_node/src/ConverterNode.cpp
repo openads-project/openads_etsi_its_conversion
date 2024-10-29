@@ -121,29 +121,29 @@ void ConverterNode::setup() {
   cam_subscriber_ = this->create_subscription<etsi_its_cam_msgs::msg::CAM>(
       kInputTopicCam, 10, std::bind(&ConverterNode::camCallback, this, std::placeholders::_1));
   RCLCPP_INFO(this->get_logger(), "Subscribed to '%s'", cam_subscriber_->get_topic_name());
-  egodata_subscriber_ = this->create_subscription<perception_msgs::msg::EgoData>(
+  ego_data_subscriber_ = this->create_subscription<perception_msgs::msg::EgoData>(
       kInputTopicEgoData, 10, std::bind(&ConverterNode::egoDataCallback, this, std::placeholders::_1));
-  RCLCPP_INFO(this->get_logger(), "Subscribed to '%s'", egodata_subscriber_->get_topic_name());
+  RCLCPP_INFO(this->get_logger(), "Subscribed to '%s'", ego_data_subscriber_->get_topic_name());
   cpm_subscriber_ = this->create_subscription<etsi_its_cpm_ts_msgs::msg::CollectivePerceptionMessage>(
       kInputTopicCollectivePerceptionMessage, 10, std::bind(&ConverterNode::cpmCallback, this, std::placeholders::_1));
   RCLCPP_INFO(this->get_logger(), "Subscribed to '%s'", cpm_subscriber_->get_topic_name());
-  objectlist_subscriber_ = this->create_subscription<perception_msgs::msg::ObjectList>(
+  object_list_subscriber_ = this->create_subscription<perception_msgs::msg::ObjectList>(
       kInputTopicObjectList, 10, std::bind(&ConverterNode::objectListCallback, this, std::placeholders::_1));
-  RCLCPP_INFO(this->get_logger(), "Subscribed to '%s'", objectlist_subscriber_->get_topic_name());
+  RCLCPP_INFO(this->get_logger(), "Subscribed to '%s'", object_list_subscriber_->get_topic_name());
 
   // create a publisher for publishing messages
   cam_publisher_ = this->create_publisher<etsi_its_cam_msgs::msg::CAM>(kOutputTopicCam, 10);
-  egodata_publisher_ = this->create_publisher<perception_msgs::msg::EgoData>(kOutputTopicEgoData, 10);
+  ego_data_publisher_ = this->create_publisher<perception_msgs::msg::EgoData>(kOutputTopicEgoData, 10);
   cpm_publisher_ = this->create_publisher<etsi_its_cpm_ts_msgs::msg::CollectivePerceptionMessage>(
       kOutputTopicCollectivePerceptionMessage, 10);
-  objectlist_publisher_ = this->create_publisher<perception_msgs::msg::ObjectList>(kOutputTopicObjectList, 10);
+  object_list_publisher_ = this->create_publisher<perception_msgs::msg::ObjectList>(kOutputTopicObjectList, 10);
 
-  // init objectlist_station_id_ with a random value if not set via parameter
-  if (objectlist_station_id_ < 0) {
+  // init object_list_station_id_ with a random value if not set via parameter
+  if (object_list_station_id_ < 0) {
     std::random_device rd;
     std::mt19937 gen{rd()};
     std::uniform_int_distribution<uint32_t> dis{0, std::numeric_limits<uint32_t>::max()};
-    objectlist_station_id_ = dis(gen);
+    object_list_station_id_ = dis(gen);
   }
 }
 
@@ -177,10 +177,10 @@ rcl_interfaces::msg::SetParametersResult ConverterNode::parametersCallback(
  */
 void ConverterNode::camCallback(etsi_its_cam_msgs::msg::CAM::ConstSharedPtr msg) {
   // convert the received message and publish the result
-  perception_msgs::msg::EgoData::UniquePtr egodata = std::make_unique<perception_msgs::msg::EgoData>();
+  perception_msgs::msg::EgoData::UniquePtr ego_data = std::make_unique<perception_msgs::msg::EgoData>();
   try {
-    ad2etsi::cam2egodata(*msg, *egodata, this->now().seconds(), *tf_buffer_.get(), egodata_target_frame_id_);
-    egodata_publisher_->publish(std::move(egodata));
+    ad2etsi::cam2egodata(*msg, *ego_data, this->now().seconds(), *tf_buffer_.get(), ego_data_target_frame_id_);
+    ego_data_publisher_->publish(std::move(ego_data));
   } catch (const std::exception& e) {
     RCLCPP_ERROR(this->get_logger(), "Error converting CAM to EgoData: %s", e.what());
   }
@@ -195,7 +195,7 @@ void ConverterNode::egoDataCallback(perception_msgs::msg::EgoData::ConstSharedPt
   // convert the received message and publish the result
   etsi_its_cam_msgs::msg::CAM::UniquePtr cam = std::make_unique<etsi_its_cam_msgs::msg::CAM>();
   try {
-    ad2etsi::egodata2cam(*msg, *cam, *tf_buffer_.get(), egodata_utm_zone_, egodata_is_northp_);
+    ad2etsi::egodata2cam(*msg, *cam, *tf_buffer_.get(), ego_data_utm_zone_, ego_data_is_northp_);
     cam_publisher_->publish(std::move(cam));
   } catch (const std::exception& e) {
     RCLCPP_ERROR(this->get_logger(), "Error converting EgoData to CAM: %s", e.what());
@@ -211,8 +211,8 @@ void ConverterNode::cpmCallback(etsi_its_cpm_ts_msgs::msg::CollectivePerceptionM
   // convert the received message and publish the result
   perception_msgs::msg::ObjectList::UniquePtr object_list = std::make_unique<perception_msgs::msg::ObjectList>();
   try {
-    ad2etsi::cpm2objectlist(*msg, *object_list, *tf_buffer_.get(), objectlist_target_frame_id_);
-    objectlist_publisher_->publish(std::move(object_list));
+    ad2etsi::cpm2objectlist(*msg, *object_list, *tf_buffer_.get(), object_list_target_frame_id_);
+    object_list_publisher_->publish(std::move(object_list));
   } catch (const std::exception& e) {
     RCLCPP_ERROR(this->get_logger(), "Error converting CPM to ObjectList: %s", e.what());
   }
@@ -228,8 +228,8 @@ void ConverterNode::objectListCallback(perception_msgs::msg::ObjectList::ConstSh
   etsi_its_cpm_ts_msgs::msg::CollectivePerceptionMessage::UniquePtr collective_perception_message =
       std::make_unique<etsi_its_cpm_ts_msgs::msg::CollectivePerceptionMessage>();
   try {
-    ad2etsi::objectlist2cpm(*msg, *collective_perception_message, *tf_buffer_.get(), objectlist_utm_zone_,
-                            objectlist_is_northp_, objectlist_station_id_);
+    ad2etsi::objectlist2cpm(*msg, *collective_perception_message, *tf_buffer_.get(), object_list_utm_zone_,
+                            object_list_is_northp_, object_list_station_id_);
     cpm_publisher_->publish(std::move(collective_perception_message));
   } catch (const std::exception& e) {
     RCLCPP_ERROR(this->get_logger(), "Error converting ObjectList to CPM: %s", e.what());
@@ -242,14 +242,14 @@ void ConverterNode::objectListCallback(perception_msgs::msg::ObjectList::ConstSh
  */
 void ConverterNode::cleanUp() {
   cam_subscriber_.reset();
-  egodata_subscriber_.reset();
+  ego_data_subscriber_.reset();
   cam_publisher_.reset();
-  egodata_publisher_.reset();
+  ego_data_publisher_.reset();
   parameters_callback_.reset();
   cpm_publisher_.reset();
   cpm_subscriber_.reset();
-  objectlist_publisher_.reset();
-  objectlist_subscriber_.reset();
+  object_list_publisher_.reset();
+  object_list_subscriber_.reset();
 }
 
 /// Transition callback for state configuring
@@ -266,19 +266,19 @@ void ConverterNode::cleanUp() {
 rclcpp_lifecycle::node_interfaces::LifecycleNodeInterface::CallbackReturn ConverterNode::on_configure(
     const rclcpp_lifecycle::State& state) {
   RCLCPP_INFO(get_logger(), "on_configure() is called from state %s.", state.label().c_str());
-  declareAndLoadParameter("ego_data.utm_zone", egodata_utm_zone_,
+  declareAndLoadParameter("ego_data.utm_zone", ego_data_utm_zone_,
                           "UTM zone of EgoData. Required for conversion from EgoData to CAM");
-  declareAndLoadParameter("ego_data.is_northp", egodata_is_northp_,
+  declareAndLoadParameter("ego_data.is_northp", ego_data_is_northp_,
                           "Is EgoData in northern hemisphere? Required for conversion from EgoData to CAM");
-  declareAndLoadParameter("ego_data.target_frame_id", egodata_target_frame_id_,
+  declareAndLoadParameter("ego_data.target_frame_id", ego_data_target_frame_id_,
                           "Target frame for conversion from CAM to EgoData. Defaults to 'utm_32N'.");
-  declareAndLoadParameter("object_list.utm_zone", objectlist_utm_zone_,
+  declareAndLoadParameter("object_list.utm_zone", object_list_utm_zone_,
                           "UTM zone of ObjectList. Required for conversion from ObjectList to CPM");
-  declareAndLoadParameter("object_list.is_northp", objectlist_is_northp_,
+  declareAndLoadParameter("object_list.is_northp", object_list_is_northp_,
                           "Is ObjectList in northern hemisphere? Required for conversion from ObjectList to CPM");
-  declareAndLoadParameter("object_list.station_id", objectlist_station_id_,
+  declareAndLoadParameter("object_list.station_id", object_list_station_id_,
                           "StationId of the instance publishing the ObjectList (uint32). Defaults to a random number.");
-  declareAndLoadParameter("object_list.target_frame_id", objectlist_target_frame_id_,
+  declareAndLoadParameter("object_list.target_frame_id", object_list_target_frame_id_,
                           "Target frame for conversion from CPM to ObjectList. Defaults to 'utm_32N'.");
   setup();
 
@@ -301,9 +301,9 @@ rclcpp_lifecycle::node_interfaces::LifecycleNodeInterface::CallbackReturn Conver
   RCLCPP_INFO(get_logger(), "on_activate() is called from state %s.", state.label().c_str());
 
   cam_publisher_->on_activate();
-  egodata_publisher_->on_activate();
+  ego_data_publisher_->on_activate();
   cpm_publisher_->on_activate();
-  objectlist_publisher_->on_activate();
+  object_list_publisher_->on_activate();
 
   return rclcpp_lifecycle::node_interfaces::LifecycleNodeInterface::CallbackReturn::SUCCESS;
 }
@@ -324,9 +324,9 @@ rclcpp_lifecycle::node_interfaces::LifecycleNodeInterface::CallbackReturn Conver
   RCLCPP_INFO(get_logger(), "on_deactivate() is called from state %s.", state.label().c_str());
 
   cam_publisher_->on_deactivate();
-  egodata_publisher_->on_deactivate();
+  ego_data_publisher_->on_deactivate();
   cpm_publisher_->on_deactivate();
-  objectlist_publisher_->on_deactivate();
+  object_list_publisher_->on_deactivate();
 
   return rclcpp_lifecycle::node_interfaces::LifecycleNodeInterface::CallbackReturn::SUCCESS;
 }

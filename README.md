@@ -32,9 +32,9 @@ In your node, you can then use
 etsi_its_cam_msgs::msg::CAM cam;
 // Fill cam with content
 // ...
-perception_msgs::msg::EgoData egodata;
+perception_msgs::msg::EgoData ego_data;
 auto now = this->now().seconds();
-ad2etsi::cam2egodata(cam, egodata, now);
+ad2etsi::cam2egodata(cam, ego_data, now);
 ```
 Note that this overload automatically produces an egoData in the UTM frame 32N. By providing a different `zone` and/or `is_northp`, you can modify this.
 If you want the result to be transformed into a totally different frame, you can use the other overload, that also requires a tf buffer.
@@ -45,7 +45,8 @@ The other way around, you always have to provide a tf buffer that knows the tran
 
 | AD type                                                                                                                                         | ETSI type                                                                                                                                           | ad2etsi                | etsi2ad                |
 |-------------------------------------------------------------------------------------------------------------------------------------------------|-----------------------------------------------------------------------------------------------------------------------------------------------------|------------------------|------------------------|
-| [EgoData](https://gitlab.ika.rwth-aachen.de/fb-fi/definitions/perception_interfaces/-/blob/main/perception_msgs/msg/EgoData.msg?ref_type=heads) | [CAM](https://gitlab.ika.rwth-aachen.de/fb-fi/definitions/etsi_its_messages/-/blob/main/etsi_its_msgs/etsi_its_cam_msgs/msg/CAM.msg?ref_type=heads) | `ad2etsi::egodata2cam` | `ad2etsi::cam2egodata` |
+| [EgoData](https://gitlab.ika.rwth-aachen.de/fb-fi/definitions/perception_interfaces/-/blob/main/perception_msgs/msg/EgoData.msg?ref_type=heads) | [CAM](https://github.com/ika-rwth-aachen/etsi_its_messages/tree/main/etsi_its_msgs/etsi_its_cam_msgs/msg/CAM.msg) | `ad2etsi::egodata2cam` | `ad2etsi::cam2egodata` |
+| [ObjectList](https://gitlab.ika.rwth-aachen.de/fb-fi/definitions/perception_interfaces/-/blob/main/perception_msgs/msg/ObjectList.msg?ref_type=heads) | [CPM](https://github.com/ika-rwth-aachen/etsi_its_messages/blob/main/etsi_its_msgs/etsi_its_cpm_ts_msgs/msg/CollectivePerceptionMessage.msg) | `ad2etsi::objectlist2cpm` | `ad2etsi::cpm2objectlist` |
 |                                                                                                                                                 |                                                                                                                                                     |                        |                        |
 |                                                                                                                                                 |                                                                                                                                                     |                        |                        |
 
@@ -67,16 +68,22 @@ ros2 launch ad2etsi_converter_node ad2etsi_component_launch.py <arguments>
 | `startup_state` | `int` | `3` (active) | State according to [lifecycle documentation](#lifecycle) in which the node is started |
 | `cam_in` | `string` | `"~/cam_in"` | Input topic for CAM messages |
 | `cam_out` | `string` | `"~/cam_out"` | Output topic for CAM messages |
-| `egodata_in` | `string` | `"~/egodata_in"` | Input topic for EgoData messages |
-| `egodata_out` | `string` | `"~/egodata_out"` | Output topic for EgoData messages |
+| `ego_data_in` | `string` | `"~/ego_data_in"` | Input topic for EgoData messages |
+| `ego_data_out` | `string` | `"~/ego_data_out"` | Output topic for EgoData messages |
+| `object_list_in` | `string` | `"~/object_list_in"` | Input topic for ObjectList messages |
+| `object_list_out` | `string` | `"~/object_list_out"` | Output topic for ObjectList messages |
 
-| Parameter | Type | Default | Description |
-| --- | --- | --- | --- |
-| `startup_state` | `int` | `3` (active) | State according to [lifecycle documentation](#lifecycle) in which the node is started. If this is also specified in the launch command, the value in the `params.yml` will be ignored. |
-| `use_sim_time` | `bool` | `true` | Default ROS parameter that switches between real-time and sim-time, e.g. from CARLA or `ros2 bag play --clock` |
-| `zone` | `int` | `32` | Number of UTM zone that the node will use for both directions in the range `1-60`. |
-| `is_northp` | `bool` | `true` | North or South of the UTM zone that the node will use for both directions |
-| `ego_target_frame` | `string` | `"map"` | Output frame for EgoData messages. Change this to `"utm_32N"` to inhibit another transform. |
+| Parameter | Sub-Parameter | Type | Default | Description |
+| --- | --- | --- | --- | --- |
+| `startup_state` | - | `int` | `3` (active) | State according to [lifecycle documentation](#lifecycle) in which the node is started. If this is also specified in the launch command, the value in the `params.yml` will be ignored. |
+| `use_sim_time` | - | `bool` | `true` | Default ROS parameter that switches between real-time and sim-time, e.g. from CARLA or `ros2 bag play --clock` |
+| `ego_data` | `utm_zone` | `int` | `32` | UTM zone of EgoData. Required for conversion from EgoData to CAM. |
+| `ego_data` | `is_northp` | `bool` | `true` | Is EgoData in northern hemisphere? Required for conversion from EgoData to CAM |
+| `ego_data` | `target_frame_id` | `string` | `"map"` | Target frame for conversion from CAM to EgoData. Defaults to 'utm_32N |
+| `object_list` | `utm_zone` | `int` | `32` | UTM zone of ObjectList. Required for conversion from ObjectList to CPM. |
+| `object_list` | `is_northp` | `bool` | `true` | Is ObjectList in northern hemisphere? Required for conversion from ObjectList to CPM |
+| `object_list` | `target_frame_id` | `string` | `"map"` | Target frame for conversion from CPM to ObjectList. Defaults to 'utm_32N |
+| `object_list` | `station_id` | `int` | `-` | StationId of the instance publishing the ObjectList (uint32). Defaults to a random number. |
 
 ## Test setup
 
@@ -126,7 +133,7 @@ In a third terminal, start the converter node with respective remappings:
 ```bash
 cd /docker-ros/ws
 . ./install/setup.bash
-ros2 launch ad2etsi_converter_node ad2etsi_component_launch.py egodata_in:=/ego_data cam_in:=/ad2etsi_converter_node/cam_out
+ros2 launch ad2etsi_converter_node ad2etsi_component_launch.py ego_data_in:=/ego_data cam_in:=/ad2etsi_converter_node/cam_out
 ```
 
 In a fourth terminal, start rviz:

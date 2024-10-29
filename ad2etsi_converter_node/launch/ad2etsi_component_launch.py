@@ -21,12 +21,12 @@ def generate_launch_description():
 
     cam_in_arg = DeclareLaunchArgument('cam_in', default_value='~/cam_in')
     cam_out_arg = DeclareLaunchArgument('cam_out', default_value='~/cam_out')
-    egodata_in_arg = DeclareLaunchArgument('egodata_in', default_value='~/egodata_in')
-    egodata_out_arg = DeclareLaunchArgument('egodata_out', default_value='~/egodata_out')
+    ego_data_in_arg = DeclareLaunchArgument('ego_data_in', default_value='~/ego_data_in')
+    ego_data_out_arg = DeclareLaunchArgument('ego_data_out', default_value='~/ego_data_out')
     cpm_in_arg = DeclareLaunchArgument('cpm_in', default_value='~/cpm_in')
     cpm_out_arg = DeclareLaunchArgument('cpm_out', default_value='~/cpm_out')
-    objectlist_in_arg = DeclareLaunchArgument('objectlist_in', default_value='~/objectlist_in')
-    objectlist_out_arg = DeclareLaunchArgument('objectlist_out', default_value='~/objectlist_out')
+    object_list_in_arg = DeclareLaunchArgument('object_list_in', default_value='~/object_list_in')
+    object_list_out_arg = DeclareLaunchArgument('object_list_out', default_value='~/object_list_out')
 
     startup_state_arg = DeclareLaunchArgument('startup_state', default_value='None')
 
@@ -40,12 +40,12 @@ def generate_launch_description():
         parameters=[config],
         remappings=[('~/cam_in', LaunchConfiguration('cam_in')),
                     ('~/cam_out', LaunchConfiguration('cam_out')),
-                    ('~/egodata_in', LaunchConfiguration('egodata_in')),
-                    ('~/egodata_out', LaunchConfiguration('egodata_out')),
+                    ('~/ego_data_in', LaunchConfiguration('ego_data_in')),
+                    ('~/ego_data_out', LaunchConfiguration('ego_data_out')),
                     ('~/cpm_in', LaunchConfiguration('cpm_in')),
                     ('~/cpm_out', LaunchConfiguration('cpm_out')),
-                    ('~/objectlist_in', LaunchConfiguration('objectlist_in')),
-                    ('~/objectlist_out', LaunchConfiguration('objectlist_out'))],
+                    ('~/object_list_in', LaunchConfiguration('object_list_in')),
+                    ('~/object_list_out', LaunchConfiguration('object_list_out'))],
         extra_arguments=[{
             'use_intra_process_comms': True
         }])
@@ -74,8 +74,8 @@ def generate_launch_description():
     ])
 
     return LaunchDescription([
-        params_arg, node_name_arg, cam_in_arg, cam_out_arg, egodata_in_arg,
-        egodata_out_arg, cpm_in_arg, cpm_out_arg, objectlist_in_arg,
-        objectlist_out_arg, startup_state_arg, composable_node_container_arg,
+        params_arg, node_name_arg, cam_in_arg, cam_out_arg, ego_data_in_arg,
+        ego_data_out_arg, cpm_in_arg, cpm_out_arg, object_list_in_arg,
+        object_list_out_arg, startup_state_arg, composable_node_container_arg,
         container_group
     ])
