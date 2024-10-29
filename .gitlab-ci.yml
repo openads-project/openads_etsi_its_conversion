@@ -1,13 +1,10 @@
-Docker ROS CI:
-  trigger:
-    strategy: depend
-    include:
-      - remote: 'https://raw.githubusercontent.com/ika-rwth-aachen/docker-ros/main/.gitlab-ci/docker-ros.yml'
-  variables:
-    BASE_IMAGE: rwthika/ros2:humble
-    COMMAND: ros2 launch ad2etsi sample_node_launch.py startup_state:=3
-    TARGET: dev,run
-    PLATFORM: amd64,arm64
-    ENABLE_INDUSTRIAL_CI: 'true'
-    TARGET_CMAKE_ARGS : '-DCMAKE_EXPORT_COMPILE_COMMANDS=1' # Only needed if clang-tidy is used
+include:
+  - remote: 'https://raw.githubusercontent.com/ika-rwth-aachen/docker-ros/main/.gitlab-ci/docker-ros.yml'
 
+variables:
+  BASE_IMAGE: rwthika/ros2:humble
+  COMMAND: ros2 launch ad2etsi sample_node_launch.py startup_state:=3
+  TARGET: dev,run
+  PLATFORM: amd64,arm64
+  ENABLE_INDUSTRIAL_CI: 'true'
+  TARGET_CMAKE_ARGS : '-DCMAKE_EXPORT_COMPILE_COMMANDS=1' # Only needed if clang-tidy is used
