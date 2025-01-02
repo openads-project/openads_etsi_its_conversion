@@ -2,7 +2,7 @@ include:
   - remote: 'https://raw.githubusercontent.com/ika-rwth-aachen/docker-ros/main/.gitlab-ci/docker-ros.yml'
 
 variables:
-  BASE_IMAGE: rwthika/ros2:humble
+  BASE_IMAGE: rwthika/ros2:jazzy
   COMMAND: ros2 launch ad2etsi sample_node_launch.py startup_state:=3
   TARGET: dev,run
   PLATFORM: amd64,arm64
