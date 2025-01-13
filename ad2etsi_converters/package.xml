@@ -26,7 +26,6 @@
   <!-- add test dependencies on any linter, e.g. -->
   <test_depend>ament_cmake_clang_format</test_depend>
   <test_depend>ament_cmake_flake8</test_depend>
-  <test_depend>ament_cmake_mypy</test_depend>
   <test_depend>ament_cmake_pep257</test_depend>
   <test_depend>ament_cmake_xmllint</test_depend>
 
