@@ -13,7 +13,7 @@ def generate_launch_description():
 
     params_arg = DeclareLaunchArgument('params', default_value='params.yml')
     config = PathJoinSubstitution([
-        get_package_share_directory("ad2etsi_converter_node"), "config",
+        get_package_share_directory('ad2etsi_converter_node'), 'config',
         LaunchConfiguration('params')
     ])
 
@@ -70,7 +70,7 @@ def generate_launch_description():
         SetParameter(name='startup_state',
                      value=LaunchConfiguration('startup_state'),
                      condition=LaunchConfigurationNotEquals(
-                         'startup_state', "None")), own_container, ext_container
+                         'startup_state', 'None')), own_container, ext_container
     ])
 
     return LaunchDescription([
