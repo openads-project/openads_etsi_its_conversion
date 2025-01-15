@@ -187,7 +187,7 @@ void cam2egodata(const etsi_its_cam_msgs::msg::CAM &cam, perception_msgs::msg::E
   geometry_msgs::msg::TransformStamped tf;
   try {
     tf = tf_buffer_.lookupTransform(target_frame, ego_data.header.frame_id, ego_data.header.stamp,
-                                    rclcpp::Duration::from_seconds(0.01));
+                                    rclcpp::Duration::from_seconds(1.0));
     tf2::doTransform(ego_data, tf_ego_data, tf);
   } catch (const tf2::TransformException &ex) {
     RCLCPP_ERROR_STREAM(rclcpp::get_logger("ad2etsi_converter_node"), "C->E: Could not transform "
@@ -212,7 +212,7 @@ void egodata2cam(const perception_msgs::msg::EgoData &ego_data_raw, etsi_its_cam
   if (utm_frame != ego_data_raw.header.frame_id) {
     try {  // Map to UTM for the entire ego data
       tf = tf_buffer_.lookupTransform(utm_frame, ego_data_raw.header.frame_id, ego_data_raw.header.stamp,
-                                      rclcpp::Duration::from_seconds(0.01));
+                                      rclcpp::Duration::from_seconds(1.0));
       ego_data_uptr = std::make_unique<perception_msgs::msg::EgoData>();
       tf2::doTransform(ego_data_raw, *ego_data_uptr, tf);
       ego_data = ego_data_uptr.get();
@@ -506,7 +506,7 @@ void objectlist2cpm(const perception_msgs::msg::ObjectList &object_list_raw,
   if (utm_frame != object_list_raw.header.frame_id) {
     try {  // Map to UTM for the entire object_list data
       tf = tf_buffer_.lookupTransform(utm_frame, object_list_raw.header.frame_id, object_list_raw.header.stamp,
-                                      rclcpp::Duration::from_seconds(0.01));
+                                      rclcpp::Duration::from_seconds(1.0));
       object_list_uptr = std::make_unique<perception_msgs::msg::ObjectList>();
       tf2::doTransform(object_list_raw, *object_list_uptr, tf);
       tf2::doTransform(reference_position, reference_position, tf);
