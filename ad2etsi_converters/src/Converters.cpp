@@ -104,6 +104,13 @@ void cam2egodata(const etsi_its_cam_msgs::msg::CAM &cam, perception_msgs::msg::E
   // Set Heading
   perception_msgs::object_access::setYaw(ego_data.state, heading_val);
 
+  // Set Position variance
+  std::array<double, 4> pos_covariance = etsi_its_cam_msgs::access::getWGSRefPosConfidence(cam);
+  perception_msgs::object_access::setContinuousStateCovarianceAt(ego_data.state, perception_msgs::msg::EGO::X, perception_msgs::msg::EGO::X, pos_covariance[0]);
+  perception_msgs::object_access::setContinuousStateCovarianceAt(ego_data.state, perception_msgs::msg::EGO::X, perception_msgs::msg::EGO::Y, pos_covariance[1]);
+  perception_msgs::object_access::setContinuousStateCovarianceAt(ego_data.state, perception_msgs::msg::EGO::Y, perception_msgs::msg::EGO::X, pos_covariance[2]);
+  perception_msgs::object_access::setContinuousStateCovarianceAt(ego_data.state, perception_msgs::msg::EGO::Y, perception_msgs::msg::EGO::Y, pos_covariance[3]);
+
   // // Set Trajectory Past TODO: Check if this implementation is correct and comment it out / correct it
   // if (cam.cam.cam_parameters.low_frequency_container_is_present &&
   //     cam.cam.cam_parameters.low_frequency_container.choice == etsi_its_cam_msgs::LowFrequencyContainer::CHOICE_BASIC_VEHICLE_CONTAINER_LOW_FREQUENCY &&
@@ -150,16 +157,23 @@ void cam2egodata(const etsi_its_cam_msgs::msg::CAM &cam, perception_msgs::msg::E
 
   // Set Velocity
   double velocity_val = etsi_its_cam_msgs::access::getSpeed(cam);
-  perception_msgs::object_access::setVelLon(ego_data, velocity_val);
+  double velocity_std = etsi_its_cam_msgs::access::getSpeedConfidence(cam);
+  perception_msgs::object_access::setVelLon(ego_data, velocity_val, false);
+  perception_msgs::object_access::setContinuousStateCovarianceAt(ego_data.state, perception_msgs::msg::EGO::VEL_LON, perception_msgs::msg::EGO::VEL_LON, velocity_std * velocity_std);
 
   // Set Acceleration
   double lon_accel = etsi_its_cam_msgs::access::getLongitudinalAcceleration(cam);
-  perception_msgs::object_access::setAccLon(ego_data, lon_accel);
+  double lon_accel_std = etsi_its_cam_msgs::access::getLongitudinalAccelerationConfidence(cam);
+  perception_msgs::object_access::setAccLon(ego_data, lon_accel, false);
+  perception_msgs::object_access::setContinuousStateCovarianceAt(ego_data.state, perception_msgs::msg::EGO::ACC_LON, perception_msgs::msg::EGO::ACC_LON, lon_accel_std * lon_accel_std);
+
 
   try {
     double lat_accel = etsi_its_cam_msgs::access::getLateralAcceleration(cam);
+    double lat_accel_std = etsi_its_cam_msgs::access::getLateralAccelerationConfidence(cam);
     RCLCPP_DEBUG_STREAM(rclcpp::get_logger("ad2etsi_converter_node"), "C->E: Lateral Acc: " << lat_accel);
-    perception_msgs::object_access::setAccLat(ego_data, lat_accel);
+    perception_msgs::object_access::setAccLat(ego_data, lat_accel, false);
+    perception_msgs::object_access::setContinuousStateCovarianceAt(ego_data.state, perception_msgs::msg::EGO::ACC_LAT, perception_msgs::msg::EGO::ACC_LAT, lat_accel_std * lat_accel_std);
     RCLCPP_DEBUG_STREAM(rclcpp::get_logger("ad2etsi_converter_node"),
                         "C->E: Lateral Acc ego_data: " << perception_msgs::object_access::getAccLat(ego_data));
     RCLCPP_DEBUG(rclcpp::get_logger("ad2etsi_converter_node"), "C->E: Lat Acc done");
@@ -172,7 +186,7 @@ void cam2egodata(const etsi_its_cam_msgs::msg::CAM &cam, perception_msgs::msg::E
   const int16_t yaw_rate = cam.cam.cam_parameters.high_frequency_container.basic_vehicle_container_high_frequency
                                .yaw_rate.yaw_rate_value.value;
   perception_msgs::object_access::setYawRate(ego_data, yaw_rate * 0.01);
-
+  
   // Set the other variables -> see basic, high and low frequency containers in the CAM message
 }
 
@@ -284,6 +298,11 @@ void egodata2cam(const perception_msgs::msg::EgoData &ego_data_raw, etsi_its_cam
   }
 
   etsi_its_cam_msgs::access::setFromUTMPosition(cam, point_stamped, zone, is_northp);
+  std::array<double, 4> pos_covariance = {perception_msgs::object_access::getContinuousStateCovarianceAt(state, perception_msgs::msg::EGO::X, perception_msgs::msg::EGO::X),
+                                          perception_msgs::object_access::getContinuousStateCovarianceAt(state, perception_msgs::msg::EGO::X, perception_msgs::msg::EGO::Y),
+                                          perception_msgs::object_access::getContinuousStateCovarianceAt(state, perception_msgs::msg::EGO::Y, perception_msgs::msg::EGO::X),
+                                          perception_msgs::object_access::getContinuousStateCovarianceAt(state, perception_msgs::msg::EGO::Y, perception_msgs::msg::EGO::Y)};
+  etsi_its_cam_msgs::access::setWGSRefPosConfidence(cam, pos_covariance);
 
   RCLCPP_DEBUG_STREAM(rclcpp::get_logger("ad2etsi_converter_node"),
                       "E->C: DG lat: " << etsi_its_cam_msgs::access::getLatitude(cam));
@@ -309,7 +328,8 @@ void egodata2cam(const perception_msgs::msg::EgoData &ego_data_raw, etsi_its_cam
 
       // Set Speed
       double speed_val = perception_msgs::object_access::getVelocityMagnitude(state);
-      etsi_its_cam_msgs::access::setSpeed(cam, speed_val);
+      double speed_cov = perception_msgs::object_access::getContinuousStateCovarianceAt(state, perception_msgs::msg::EGO::VEL_LON, perception_msgs::msg::EGO::VEL_LON);
+      etsi_its_cam_msgs::access::setSpeed(cam, speed_val, std::sqrt(speed_cov));
 
       // Set Drive Direction //TODO: hardcoded as forward
       cam.cam.cam_parameters.high_frequency_container.basic_vehicle_container_high_frequency.drive_direction.value =
@@ -323,9 +343,11 @@ void egodata2cam(const perception_msgs::msg::EgoData &ego_data_raw, etsi_its_cam
 
       // Set LongitudinalAcceleration and LateralAcceleration
       double lon_accel = perception_msgs::object_access::getAccLon(state);
+      double lon_accel_std = perception_msgs::object_access::getContinuousStateCovarianceAt(state, perception_msgs::msg::EGO::ACC_LON, perception_msgs::msg::EGO::ACC_LON);
       double lat_accel = perception_msgs::object_access::getAccLat(state);
-      etsi_its_cam_msgs::access::setLongitudinalAcceleration(cam, lon_accel);
-      etsi_its_cam_msgs::access::setLateralAcceleration(cam, lat_accel);
+      double lat_accel_std = perception_msgs::object_access::getContinuousStateCovarianceAt(state, perception_msgs::msg::EGO::ACC_LAT, perception_msgs::msg::EGO::ACC_LAT);
+      etsi_its_cam_msgs::access::setLongitudinalAcceleration(cam, lon_accel, std::sqrt(lon_accel_std));
+      etsi_its_cam_msgs::access::setLateralAcceleration(cam, lat_accel, std::sqrt(lat_accel_std));
       // Set Curvature TODO
 
       // Set Curvature Calculation Mode TODO
@@ -544,7 +566,7 @@ void objectlist2cpm(const perception_msgs::msg::ObjectList &object_list_raw,
   etsi_its_cpm_ts_msgs::msg::WrappedCpmContainer percieved_object_container;
   etsi_its_cpm_ts_msgs::access::initPerceivedObjectContainer(percieved_object_container, object_list->objects.size());
 
-  for (auto i = 0; i < object_list->objects.size(); ++i) {
+  for (auto i = 0ul; i < object_list->objects.size(); ++i) {
     etsi_its_cpm_ts_msgs::msg::PerceivedObject percieved_object;
 
     // init perceived object with mandatory fields (position and delta time)
