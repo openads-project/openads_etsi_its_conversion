@@ -474,20 +474,48 @@ void cpm2objectlist(const etsi_its_cpm_ts_msgs::msg::CollectivePerceptionMessage
     obj.state.header.frame_id = utm_position.header.frame_id;
     obj.state.header.stamp = object_list.header.stamp;
 
-    perception_msgs::object_access::setPosition(obj, utm_position.point);
+    auto [x_std, y_std, z_std] = etsi_its_cpm_ts_msgs::access::getPositionConfidenceOfPerceivedObject(cpm_obj);
+
+    perception_msgs::object_access::setPosition(obj, utm_position.point, false);
+    perception_msgs::object_access::setContinuousStateCovarianceAt(
+        obj.state, perception_msgs::msg::ISCACTR::X, perception_msgs::msg::ISCACTR::X, x_std * x_std);
+    perception_msgs::object_access::setContinuousStateCovarianceAt(
+        obj.state, perception_msgs::msg::ISCACTR::Y, perception_msgs::msg::ISCACTR::Y, y_std * y_std);
+    perception_msgs::object_access::setContinuousStateCovarianceAt(
+        obj.state, perception_msgs::msg::ISCACTR::Z, perception_msgs::msg::ISCACTR::Z, z_std * z_std);
+
     perception_msgs::object_access::setOrientation(
-        obj, etsi_its_cpm_ts_msgs::access::getOrientationOfPerceivedObject(cpm_obj));
-    perception_msgs::object_access::setVelocityXYZYaw(
+        obj, etsi_its_cpm_ts_msgs::access::getOrientationOfPerceivedObject(cpm_obj), false);
+    auto yaw_std = etsi_its_cpm_ts_msgs::access::getYawConfidenceOfPerceivedObject(cpm_obj);
+    perception_msgs::object_access::setContinuousStateCovarianceAt(
+        obj.state, perception_msgs::msg::ISCACTR::YAW, perception_msgs::msg::ISCACTR::YAW, yaw_std * yaw_std);
+
+    auto [vx_std, vy_std, vz_std] = etsi_its_cpm_ts_msgs::access::getCartesianVelocityConfidenceOfPerceivedObject(cpm_obj);
+    perception_msgs::object_access::setVelocityXYZYawWithCovariance(
         obj, etsi_its_cpm_ts_msgs::access::getCartesianVelocityOfPerceivedObject(cpm_obj),
-        etsi_its_cpm_ts_msgs::access::getYawOfPerceivedObject(cpm_obj));
-    perception_msgs::object_access::setAccelerationXYZYaw(
+        etsi_its_cpm_ts_msgs::access::getYawOfPerceivedObject(cpm_obj), vx_std * vx_std, vy_std * vy_std, 0);
+
+    auto [ax_std, ay_std, az_std] = etsi_its_cpm_ts_msgs::access::getCartesianAccelerationConfidenceOfPerceivedObject(cpm_obj);
+    perception_msgs::object_access::setAccelerationXYZYawWithCovariance(
         obj, etsi_its_cpm_ts_msgs::access::getCartesianAccelerationOfPerceivedObject(cpm_obj),
-        etsi_its_cpm_ts_msgs::access::getYawOfPerceivedObject(cpm_obj));
-    perception_msgs::object_access::setYawRate(obj, etsi_its_cpm_ts_msgs::access::getYawRateOfPerceivedObject(cpm_obj));
+        etsi_its_cpm_ts_msgs::access::getYawOfPerceivedObject(cpm_obj), ax_std * ax_std, ay_std * ay_std, 0);
+
+    perception_msgs::object_access::setYawRate(obj, etsi_its_cpm_ts_msgs::access::getYawRateOfPerceivedObject(cpm_obj), false);
+    auto yaw_rate_std = etsi_its_cpm_ts_msgs::access::getYawRateConfidenceOfPerceivedObject(cpm_obj);
+    perception_msgs::object_access::setContinuousStateCovarianceAt(
+        obj.state, perception_msgs::msg::ISCACTR::YAW_RATE, perception_msgs::msg::ISCACTR::YAW_RATE, yaw_rate_std * yaw_rate_std);
+
     geometry_msgs::msg::Vector3 dimensions = etsi_its_cpm_ts_msgs::access::getDimensionsOfPerceivedObject(cpm_obj);
-    perception_msgs::object_access::setLength(obj, dimensions.x);
-    perception_msgs::object_access::setWidth(obj, dimensions.y);
-    perception_msgs::object_access::setHeight(obj, dimensions.z);
+    perception_msgs::object_access::setLength(obj, dimensions.x, false);
+    perception_msgs::object_access::setWidth(obj, dimensions.y, false);
+    perception_msgs::object_access::setHeight(obj, dimensions.z, false);
+    auto [length_std, width_std, height_std] = etsi_its_cpm_ts_msgs::access::getDimensionsConfidenceOfPerceivedObject(cpm_obj);
+    perception_msgs::object_access::setContinuousStateCovarianceAt(
+        obj.state, perception_msgs::msg::ISCACTR::LENGTH, perception_msgs::msg::ISCACTR::LENGTH, length_std * length_std);
+    perception_msgs::object_access::setContinuousStateCovarianceAt(
+        obj.state, perception_msgs::msg::ISCACTR::WIDTH, perception_msgs::msg::ISCACTR::WIDTH, width_std * width_std);
+    perception_msgs::object_access::setContinuousStateCovarianceAt(
+        obj.state, perception_msgs::msg::ISCACTR::HEIGHT, perception_msgs::msg::ISCACTR::HEIGHT, height_std * height_std);
 
     object_list.objects.push_back(obj);
   }
