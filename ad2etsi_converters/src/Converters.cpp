@@ -604,34 +604,55 @@ void objectlist2cpm(const perception_msgs::msg::ObjectList &object_list_raw,
     utm_position.point = perception_msgs::object_access::getPosition(object_list->objects[i].state);
     etsi_its_cpm_ts_msgs::access::initPerceivedObjectWithUTMPosition(collective_perception_message, percieved_object,
                                                                      utm_position, 0);
+    double var_x = perception_msgs::object_access::getContinuousStateCovarianceAt(
+        object_list->objects[i].state, perception_msgs::msg::ISCACTR::X, perception_msgs::msg::ISCACTR::X);
+    double var_y = perception_msgs::object_access::getContinuousStateCovarianceAt(
+        object_list->objects[i].state, perception_msgs::msg::ISCACTR::Y, perception_msgs::msg::ISCACTR::Y);
+    double var_z = perception_msgs::object_access::getContinuousStateCovarianceAt(
+        object_list->objects[i].state, perception_msgs::msg::ISCACTR::Z, perception_msgs::msg::ISCACTR::Z);
+    etsi_its_cpm_ts_msgs::access::setUTMPositionOfPerceivedObject(collective_perception_message, percieved_object,
+      utm_position, std::sqrt(var_x), std::sqrt(var_y), std::sqrt(var_z));
 
     // set id of object
     etsi_its_cpm_ts_msgs::access::setIdOfPerceivedObject(percieved_object, object_list->objects[i].id);
 
     // set yaw of object
     double yaw = perception_msgs::object_access::getYaw(object_list->objects[i].state);
-    etsi_its_cpm_ts_msgs::access::setYawOfPerceivedObject(percieved_object, yaw);
+    double var_yaw = perception_msgs::object_access::getContinuousStateCovarianceAt(
+        object_list->objects[i].state, perception_msgs::msg::ISCACTR::YAW, perception_msgs::msg::ISCACTR::YAW);
+    etsi_its_cpm_ts_msgs::access::setYawOfPerceivedObject(percieved_object, yaw, std::sqrt(var_yaw));
 
     // set velocity of object
-    geometry_msgs::msg::Vector3 velocity =
-        perception_msgs::object_access::getVelocityXYZ(object_list->objects[i].state);
-    etsi_its_cpm_ts_msgs::access::setVelocityOfPerceivedObject(percieved_object, velocity);
+    auto velocity = perception_msgs::object_access::getVelocityXYZ(object_list->objects[i].state);
+    auto cov_velocity = perception_msgs::object_access::getVelocityXYZWithCovariance(object_list->objects[i].state);
+    etsi_its_cpm_ts_msgs::access::setVelocityOfPerceivedObject(percieved_object, velocity, std::sqrt(cov_velocity.covariance[0]),
+                                                               std::sqrt(cov_velocity.covariance[7]), 0);
 
     // set acceleration of object
-    geometry_msgs::msg::Vector3 acceleration =
-        perception_msgs::object_access::getAccelerationXYZ(object_list->objects[i].state);
-    etsi_its_cpm_ts_msgs::access::setAccelerationOfPerceivedObject(percieved_object, acceleration);
+    auto acceleration = perception_msgs::object_access::getAccelerationXYZ(object_list->objects[i].state);
+    auto cov_acceleration = perception_msgs::object_access::getAccelerationXYZWithCovariance(object_list->objects[i].state);
+    etsi_its_cpm_ts_msgs::access::setAccelerationOfPerceivedObject(percieved_object, acceleration, std::sqrt(cov_acceleration.covariance[0]),
+                                                                   std::sqrt(cov_acceleration.covariance[7]), 0);
 
     // set yaw rate of object
     double yaw_rate = perception_msgs::object_access::getYawRate(object_list->objects[i].state);
-    etsi_its_cpm_ts_msgs::access::setYawRateOfPerceivedObject(percieved_object, yaw_rate);
+    double var_yaw_rate = perception_msgs::object_access::getContinuousStateCovarianceAt(
+        object_list->objects[i].state, perception_msgs::msg::ISCACTR::YAW_RATE, perception_msgs::msg::ISCACTR::YAW_RATE);
+    etsi_its_cpm_ts_msgs::access::setYawRateOfPerceivedObject(percieved_object, yaw_rate, std::sqrt(var_yaw_rate));
 
     // set dimensions of object
     geometry_msgs::msg::Vector3 dimensions;
     dimensions.x = perception_msgs::object_access::getLength(object_list->objects[i].state);
     dimensions.y = perception_msgs::object_access::getWidth(object_list->objects[i].state);
     dimensions.z = perception_msgs::object_access::getHeight(object_list->objects[i].state);
-    etsi_its_cpm_ts_msgs::access::setDimensionsOfPerceivedObject(percieved_object, dimensions);
+    double var_length = perception_msgs::object_access::getContinuousStateCovarianceAt(
+        object_list->objects[i].state, perception_msgs::msg::ISCACTR::LENGTH, perception_msgs::msg::ISCACTR::LENGTH);
+    double var_width = perception_msgs::object_access::getContinuousStateCovarianceAt(
+        object_list->objects[i].state, perception_msgs::msg::ISCACTR::WIDTH, perception_msgs::msg::ISCACTR::WIDTH);
+    double var_height = perception_msgs::object_access::getContinuousStateCovarianceAt(
+        object_list->objects[i].state, perception_msgs::msg::ISCACTR::HEIGHT, perception_msgs::msg::ISCACTR::HEIGHT);
+    etsi_its_cpm_ts_msgs::access::setDimensionsOfPerceivedObject(percieved_object, dimensions, std::sqrt(var_length),
+                                                                   std::sqrt(var_width), std::sqrt(var_height));
 
     // add object to container
     etsi_its_cpm_ts_msgs::access::addPerceivedObjectToContainer(percieved_object_container, percieved_object);
