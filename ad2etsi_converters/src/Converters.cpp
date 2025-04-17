@@ -84,6 +84,7 @@ void cam2egodata(const etsi_its_cam_msgs::msg::CAM &cam, perception_msgs::msg::E
   RCLCPP_DEBUG_STREAM(rclcpp::get_logger("ad2etsi_converter_node"), "C->E: UTM N: " << point_stamped_utm.point.y);
   RCLCPP_DEBUG_STREAM(rclcpp::get_logger("ad2etsi_converter_node"), "C->E: UTM Z: " << point_stamped_utm.point.z);
   const double heading_val = (90 - etsi_its_cam_msgs::access::getHeading(cam)) * M_PI / 180.0;
+  const double heading_std = etsi_its_cam_msgs::access::getHeadingConfidence(cam) * M_PI / 180.0;
 
   if (3 <= classification && classification <= 11) {
     // If the station type of the originating ITS-S is set to one out of the values 3 to 11
@@ -110,6 +111,7 @@ void cam2egodata(const etsi_its_cam_msgs::msg::CAM &cam, perception_msgs::msg::E
   perception_msgs::object_access::setContinuousStateCovarianceAt(ego_data.state, perception_msgs::msg::EGO::X, perception_msgs::msg::EGO::Y, pos_covariance[1]);
   perception_msgs::object_access::setContinuousStateCovarianceAt(ego_data.state, perception_msgs::msg::EGO::Y, perception_msgs::msg::EGO::X, pos_covariance[2]);
   perception_msgs::object_access::setContinuousStateCovarianceAt(ego_data.state, perception_msgs::msg::EGO::Y, perception_msgs::msg::EGO::Y, pos_covariance[3]);
+  perception_msgs::object_access::setContinuousStateCovarianceAt(ego_data.state, perception_msgs::msg::EGO::YAW, perception_msgs::msg::EGO::YAW, heading_std * heading_std);  //TODO: Check if this is correct
 
   // // Set Trajectory Past TODO: Check if this implementation is correct and comment it out / correct it
   // if (cam.cam.cam_parameters.low_frequency_container_is_present &&
@@ -322,7 +324,8 @@ void egodata2cam(const perception_msgs::msg::EgoData &ego_data_raw, etsi_its_cam
       heading_val = fmod(heading_val, 360.0);
       if (heading_val < 0)
         heading_val += 360;  // If heading_val was negative, fmod will return negative value. Correct it to positive.
-      etsi_its_cam_msgs::access::setHeading(cam, heading_val);
+      double heading_var = perception_msgs::object_access::getContinuousStateCovarianceAt(state, perception_msgs::msg::EGO::YAW, perception_msgs::msg::EGO::YAW);
+      etsi_its_cam_msgs::access::setHeading(cam, heading_val, std::sqrt(heading_var));
       RCLCPP_DEBUG_STREAM(rclcpp::get_logger("ad2etsi_converter_node"),
                           "E->C: Heading cam: " << etsi_its_cam_msgs::access::getHeading(cam));
 
