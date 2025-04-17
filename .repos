@@ -6,3 +6,7 @@ repositories:
     type: git
     url: https://github.com/ika-rwth-aachen/perception_interfaces.git
     version: main
+  etsi_its_messages:
+    type: git
+    url: https://github.com/ika-rwth-aachen/etsi_its_messages.git
+    version: main
