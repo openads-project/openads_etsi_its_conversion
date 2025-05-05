@@ -18,6 +18,7 @@ def generate_launch_description():
     ])
 
     node_name_arg = DeclareLaunchArgument('node_name', default_value='ad2etsi_converter_node')
+    namespace_arg = DeclareLaunchArgument('namespace', default_value='')
 
     cam_in_arg = DeclareLaunchArgument('cam_in', default_value='~/cam_in')
     cam_out_arg = DeclareLaunchArgument('cam_out', default_value='~/cam_out')
@@ -37,6 +38,7 @@ def generate_launch_description():
         plugin='ad2etsi::'
         'ConverterNode',
         name=LaunchConfiguration('node_name'),
+        namespace=LaunchConfiguration('namespace'),
         parameters=[config],
         remappings=[('~/cam_in', LaunchConfiguration('cam_in')),
                     ('~/cam_out', LaunchConfiguration('cam_out')),
@@ -52,7 +54,7 @@ def generate_launch_description():
 
     own_container = ComposableNodeContainer(
         name='ad2etsi_container',
-        namespace='',
+        namespace=LaunchConfiguration('namespace'),
         package='rclcpp_components',
         executable='component_container',
         composable_node_descriptions=[composable_node],
