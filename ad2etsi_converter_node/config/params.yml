@@ -1,7 +1,6 @@
 /**:
   ros__parameters:
     startup_state: 3
-    use_sim_time: true
 
     ego_data:
       utm_zone: 32          # used for ego2cam
