@@ -16,6 +16,7 @@ def generate_launch_description():
         get_package_share_directory('ad2etsi_converter_node'), 'config',
         LaunchConfiguration('params')
     ])
+    use_sim_time_arg = DeclareLaunchArgument('use_sim_time', default_value='False')
 
     node_name_arg = DeclareLaunchArgument('node_name', default_value='ad2etsi_converter_node')
     namespace_arg = DeclareLaunchArgument('namespace', default_value='')
@@ -79,5 +80,7 @@ def generate_launch_description():
         params_arg, node_name_arg, namespace_arg, cam_in_arg, cam_out_arg,
         ego_data_in_arg, ego_data_out_arg, cpm_in_arg, cpm_out_arg,
         object_list_in_arg, object_list_out_arg, startup_state_arg,
+        use_sim_time_arg, SetParameter(name='use_sim_time',
+                                       value=LaunchConfiguration('use_sim_time')),
         composable_node_container_arg, container_group
     ])
