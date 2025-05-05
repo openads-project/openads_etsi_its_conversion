@@ -76,8 +76,8 @@ def generate_launch_description():
     ])
 
     return LaunchDescription([
-        params_arg, node_name_arg, cam_in_arg, cam_out_arg, ego_data_in_arg,
-        ego_data_out_arg, cpm_in_arg, cpm_out_arg, object_list_in_arg,
-        object_list_out_arg, startup_state_arg, composable_node_container_arg,
-        container_group
+        params_arg, node_name_arg, namespace_arg, cam_in_arg, cam_out_arg,
+        ego_data_in_arg, ego_data_out_arg, cpm_in_arg, cpm_out_arg,
+        object_list_in_arg, object_list_out_arg, startup_state_arg,
+        composable_node_container_arg, container_group
     ])
