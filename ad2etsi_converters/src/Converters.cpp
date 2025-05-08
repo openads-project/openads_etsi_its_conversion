@@ -117,7 +117,7 @@ void cam2egodata(const etsi_its_cam_msgs::msg::CAM &cam, perception_msgs::msg::E
                                                                  perception_msgs::msg::EGO::Y, pos_covariance[3]);
   perception_msgs::object_access::setContinuousStateCovarianceAt(
       ego_data.state, perception_msgs::msg::EGO::YAW, perception_msgs::msg::EGO::YAW,
-      heading_std * heading_std);  //TODO: Check if this is correct
+      heading_std * heading_std);
 
   // // Set Trajectory Past TODO: Check if this implementation is correct and comment it out / correct it
   // if (cam.cam.cam_parameters.low_frequency_container_is_present &&
