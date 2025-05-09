@@ -191,7 +191,7 @@ void cam2egodata(const etsi_its_cam_msgs::msg::CAM &cam, perception_msgs::msg::E
     RCLCPP_DEBUG(rclcpp::get_logger("ad2etsi_converter_node"), "C->E: Lat Acc done");
   } catch (std::invalid_argument &e) {
     RCLCPP_WARN_STREAM(rclcpp::get_logger("ad2etsi_converter_node"),
-                        "C->E: Lateral Acceleration cannot be set: " << e.what());
+                       "C->E: Lateral Acceleration cannot be set: " << e.what());
   }
 
   // Set Yaw Rate
