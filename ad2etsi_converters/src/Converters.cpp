@@ -190,7 +190,7 @@ void cam2egodata(const etsi_its_cam_msgs::msg::CAM &cam, perception_msgs::msg::E
                         "C->E: Lateral Acc ego_data: " << perception_msgs::object_access::getAccLat(ego_data));
     RCLCPP_DEBUG(rclcpp::get_logger("ad2etsi_converter_node"), "C->E: Lat Acc done");
   } catch (std::invalid_argument &e) {
-    RCLCPP_ERROR_STREAM(rclcpp::get_logger("ad2etsi_converter_node"),
+    RCLCPP_WARN_STREAM(rclcpp::get_logger("ad2etsi_converter_node"),
                         "C->E: Lateral Acceleration cannot be set: " << e.what());
   }
 
