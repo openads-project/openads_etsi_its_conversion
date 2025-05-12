@@ -84,6 +84,7 @@ void cam2egodata(const etsi_its_cam_msgs::msg::CAM &cam, perception_msgs::msg::E
   RCLCPP_DEBUG_STREAM(rclcpp::get_logger("ad2etsi_converter_node"), "C->E: UTM N: " << point_stamped_utm.point.y);
   RCLCPP_DEBUG_STREAM(rclcpp::get_logger("ad2etsi_converter_node"), "C->E: UTM Z: " << point_stamped_utm.point.z);
   const double heading_val = (90 - etsi_its_cam_msgs::access::getHeading(cam)) * M_PI / 180.0;
+  const double heading_std = etsi_its_cam_msgs::access::getHeadingConfidence(cam) * M_PI / 180.0;
 
   if (3 <= classification && classification <= 11) {
     // If the station type of the originating ITS-S is set to one out of the values 3 to 11
@@ -103,6 +104,19 @@ void cam2egodata(const etsi_its_cam_msgs::msg::CAM &cam, perception_msgs::msg::E
   perception_msgs::object_access::setPosition(ego_data, point_stamped_utm.point);
   // Set Heading
   perception_msgs::object_access::setYaw(ego_data.state, heading_val);
+
+  // Set Position variance
+  std::array<double, 4> pos_covariance = etsi_its_cam_msgs::access::getWGSRefPosConfidence(cam);
+  perception_msgs::object_access::setContinuousStateCovarianceAt(ego_data.state, perception_msgs::msg::EGO::X,
+                                                                 perception_msgs::msg::EGO::X, pos_covariance[0]);
+  perception_msgs::object_access::setContinuousStateCovarianceAt(ego_data.state, perception_msgs::msg::EGO::X,
+                                                                 perception_msgs::msg::EGO::Y, pos_covariance[1]);
+  perception_msgs::object_access::setContinuousStateCovarianceAt(ego_data.state, perception_msgs::msg::EGO::Y,
+                                                                 perception_msgs::msg::EGO::X, pos_covariance[2]);
+  perception_msgs::object_access::setContinuousStateCovarianceAt(ego_data.state, perception_msgs::msg::EGO::Y,
+                                                                 perception_msgs::msg::EGO::Y, pos_covariance[3]);
+  perception_msgs::object_access::setContinuousStateCovarianceAt(
+      ego_data.state, perception_msgs::msg::EGO::YAW, perception_msgs::msg::EGO::YAW, heading_std * heading_std);
 
   // // Set Trajectory Past TODO: Check if this implementation is correct and comment it out / correct it
   // if (cam.cam.cam_parameters.low_frequency_container_is_present &&
@@ -150,22 +164,34 @@ void cam2egodata(const etsi_its_cam_msgs::msg::CAM &cam, perception_msgs::msg::E
 
   // Set Velocity
   double velocity_val = etsi_its_cam_msgs::access::getSpeed(cam);
-  perception_msgs::object_access::setVelLon(ego_data, velocity_val);
+  double velocity_std = etsi_its_cam_msgs::access::getSpeedConfidence(cam);
+  perception_msgs::object_access::setVelLon(ego_data, velocity_val, false);
+  perception_msgs::object_access::setContinuousStateCovarianceAt(ego_data.state, perception_msgs::msg::EGO::VEL_LON,
+                                                                 perception_msgs::msg::EGO::VEL_LON,
+                                                                 velocity_std * velocity_std);
 
   // Set Acceleration
   double lon_accel = etsi_its_cam_msgs::access::getLongitudinalAcceleration(cam);
-  perception_msgs::object_access::setAccLon(ego_data, lon_accel);
+  double lon_accel_std = etsi_its_cam_msgs::access::getLongitudinalAccelerationConfidence(cam);
+  perception_msgs::object_access::setAccLon(ego_data, lon_accel, false);
+  perception_msgs::object_access::setContinuousStateCovarianceAt(ego_data.state, perception_msgs::msg::EGO::ACC_LON,
+                                                                 perception_msgs::msg::EGO::ACC_LON,
+                                                                 lon_accel_std * lon_accel_std);
 
   try {
     double lat_accel = etsi_its_cam_msgs::access::getLateralAcceleration(cam);
+    double lat_accel_std = etsi_its_cam_msgs::access::getLateralAccelerationConfidence(cam);
     RCLCPP_DEBUG_STREAM(rclcpp::get_logger("ad2etsi_converter_node"), "C->E: Lateral Acc: " << lat_accel);
-    perception_msgs::object_access::setAccLat(ego_data, lat_accel);
+    perception_msgs::object_access::setAccLat(ego_data, lat_accel, false);
+    perception_msgs::object_access::setContinuousStateCovarianceAt(ego_data.state, perception_msgs::msg::EGO::ACC_LAT,
+                                                                   perception_msgs::msg::EGO::ACC_LAT,
+                                                                   lat_accel_std * lat_accel_std);
     RCLCPP_DEBUG_STREAM(rclcpp::get_logger("ad2etsi_converter_node"),
                         "C->E: Lateral Acc ego_data: " << perception_msgs::object_access::getAccLat(ego_data));
     RCLCPP_DEBUG(rclcpp::get_logger("ad2etsi_converter_node"), "C->E: Lat Acc done");
   } catch (std::invalid_argument &e) {
-    RCLCPP_ERROR_STREAM(rclcpp::get_logger("ad2etsi_converter_node"),
-                        "C->E: Lateral Acceleration cannot be set: " << e.what());
+    RCLCPP_WARN_STREAM(rclcpp::get_logger("ad2etsi_converter_node"),
+                       "C->E: Lateral Acceleration cannot be set: " << e.what());
   }
 
   // Set Yaw Rate
@@ -284,6 +310,15 @@ void egodata2cam(const perception_msgs::msg::EgoData &ego_data_raw, etsi_its_cam
   }
 
   etsi_its_cam_msgs::access::setFromUTMPosition(cam, point_stamped, zone, is_northp);
+  std::array<double, 4> pos_covariance = {perception_msgs::object_access::getContinuousStateCovarianceAt(
+                                              state, perception_msgs::msg::EGO::X, perception_msgs::msg::EGO::X),
+                                          perception_msgs::object_access::getContinuousStateCovarianceAt(
+                                              state, perception_msgs::msg::EGO::X, perception_msgs::msg::EGO::Y),
+                                          perception_msgs::object_access::getContinuousStateCovarianceAt(
+                                              state, perception_msgs::msg::EGO::Y, perception_msgs::msg::EGO::X),
+                                          perception_msgs::object_access::getContinuousStateCovarianceAt(
+                                              state, perception_msgs::msg::EGO::Y, perception_msgs::msg::EGO::Y)};
+  etsi_its_cam_msgs::access::setWGSRefPosConfidence(cam, pos_covariance);
 
   RCLCPP_DEBUG_STREAM(rclcpp::get_logger("ad2etsi_converter_node"),
                       "E->C: DG lat: " << etsi_its_cam_msgs::access::getLatitude(cam));
@@ -303,13 +338,17 @@ void egodata2cam(const perception_msgs::msg::EgoData &ego_data_raw, etsi_its_cam
       heading_val = fmod(heading_val, 360.0);
       if (heading_val < 0)
         heading_val += 360;  // If heading_val was negative, fmod will return negative value. Correct it to positive.
-      etsi_its_cam_msgs::access::setHeading(cam, heading_val);
+      double heading_var = perception_msgs::object_access::getContinuousStateCovarianceAt(
+          state, perception_msgs::msg::EGO::YAW, perception_msgs::msg::EGO::YAW);
+      etsi_its_cam_msgs::access::setHeading(cam, heading_val, std::sqrt(heading_var));
       RCLCPP_DEBUG_STREAM(rclcpp::get_logger("ad2etsi_converter_node"),
                           "E->C: Heading cam: " << etsi_its_cam_msgs::access::getHeading(cam));
 
       // Set Speed
       double speed_val = perception_msgs::object_access::getVelocityMagnitude(state);
-      etsi_its_cam_msgs::access::setSpeed(cam, speed_val);
+      double speed_cov = perception_msgs::object_access::getContinuousStateCovarianceAt(
+          state, perception_msgs::msg::EGO::VEL_LON, perception_msgs::msg::EGO::VEL_LON);
+      etsi_its_cam_msgs::access::setSpeed(cam, speed_val, std::sqrt(speed_cov));
 
       // Set Drive Direction //TODO: hardcoded as forward
       cam.cam.cam_parameters.high_frequency_container.basic_vehicle_container_high_frequency.drive_direction.value =
@@ -323,9 +362,13 @@ void egodata2cam(const perception_msgs::msg::EgoData &ego_data_raw, etsi_its_cam
 
       // Set LongitudinalAcceleration and LateralAcceleration
       double lon_accel = perception_msgs::object_access::getAccLon(state);
+      double lon_accel_std = perception_msgs::object_access::getContinuousStateCovarianceAt(
+          state, perception_msgs::msg::EGO::ACC_LON, perception_msgs::msg::EGO::ACC_LON);
       double lat_accel = perception_msgs::object_access::getAccLat(state);
-      etsi_its_cam_msgs::access::setLongitudinalAcceleration(cam, lon_accel);
-      etsi_its_cam_msgs::access::setLateralAcceleration(cam, lat_accel);
+      double lat_accel_std = perception_msgs::object_access::getContinuousStateCovarianceAt(
+          state, perception_msgs::msg::EGO::ACC_LAT, perception_msgs::msg::EGO::ACC_LAT);
+      etsi_its_cam_msgs::access::setLongitudinalAcceleration(cam, lon_accel, std::sqrt(lon_accel_std));
+      etsi_its_cam_msgs::access::setLateralAcceleration(cam, lat_accel, std::sqrt(lat_accel_std));
       // Set Curvature TODO
 
       // Set Curvature Calculation Mode TODO
@@ -452,20 +495,55 @@ void cpm2objectlist(const etsi_its_cpm_ts_msgs::msg::CollectivePerceptionMessage
     obj.state.header.frame_id = utm_position.header.frame_id;
     obj.state.header.stamp = object_list.header.stamp;
 
-    perception_msgs::object_access::setPosition(obj, utm_position.point);
+    auto [x_std, y_std, z_std] = etsi_its_cpm_ts_msgs::access::getPositionConfidenceOfPerceivedObject(cpm_obj);
+
+    perception_msgs::object_access::setPosition(obj, utm_position.point, false);
+    perception_msgs::object_access::setContinuousStateCovarianceAt(obj.state, perception_msgs::msg::ISCACTR::X,
+                                                                   perception_msgs::msg::ISCACTR::X, x_std * x_std);
+    perception_msgs::object_access::setContinuousStateCovarianceAt(obj.state, perception_msgs::msg::ISCACTR::Y,
+                                                                   perception_msgs::msg::ISCACTR::Y, y_std * y_std);
+    perception_msgs::object_access::setContinuousStateCovarianceAt(obj.state, perception_msgs::msg::ISCACTR::Z,
+                                                                   perception_msgs::msg::ISCACTR::Z, z_std * z_std);
+
     perception_msgs::object_access::setOrientation(
-        obj, etsi_its_cpm_ts_msgs::access::getOrientationOfPerceivedObject(cpm_obj));
-    perception_msgs::object_access::setVelocityXYZYaw(
+        obj, etsi_its_cpm_ts_msgs::access::getOrientationOfPerceivedObject(cpm_obj), false);
+    auto yaw_std = etsi_its_cpm_ts_msgs::access::getYawConfidenceOfPerceivedObject(cpm_obj);
+    perception_msgs::object_access::setContinuousStateCovarianceAt(
+        obj.state, perception_msgs::msg::ISCACTR::YAW, perception_msgs::msg::ISCACTR::YAW, yaw_std * yaw_std);
+
+    auto [vx_std, vy_std, vz_std] =
+        etsi_its_cpm_ts_msgs::access::getCartesianVelocityConfidenceOfPerceivedObject(cpm_obj);
+    perception_msgs::object_access::setVelocityXYZYawWithCovariance(
         obj, etsi_its_cpm_ts_msgs::access::getCartesianVelocityOfPerceivedObject(cpm_obj),
-        etsi_its_cpm_ts_msgs::access::getYawOfPerceivedObject(cpm_obj));
-    perception_msgs::object_access::setAccelerationXYZYaw(
+        etsi_its_cpm_ts_msgs::access::getYawOfPerceivedObject(cpm_obj), vx_std * vx_std, vy_std * vy_std, 0);
+
+    auto [ax_std, ay_std, az_std] =
+        etsi_its_cpm_ts_msgs::access::getCartesianAccelerationConfidenceOfPerceivedObject(cpm_obj);
+    perception_msgs::object_access::setAccelerationXYZYawWithCovariance(
         obj, etsi_its_cpm_ts_msgs::access::getCartesianAccelerationOfPerceivedObject(cpm_obj),
-        etsi_its_cpm_ts_msgs::access::getYawOfPerceivedObject(cpm_obj));
-    perception_msgs::object_access::setYawRate(obj, etsi_its_cpm_ts_msgs::access::getYawRateOfPerceivedObject(cpm_obj));
+        etsi_its_cpm_ts_msgs::access::getYawOfPerceivedObject(cpm_obj), ax_std * ax_std, ay_std * ay_std, 0);
+
+    perception_msgs::object_access::setYawRate(obj, etsi_its_cpm_ts_msgs::access::getYawRateOfPerceivedObject(cpm_obj),
+                                               false);
+    auto yaw_rate_std = etsi_its_cpm_ts_msgs::access::getYawRateConfidenceOfPerceivedObject(cpm_obj);
+    perception_msgs::object_access::setContinuousStateCovarianceAt(obj.state, perception_msgs::msg::ISCACTR::YAW_RATE,
+                                                                   perception_msgs::msg::ISCACTR::YAW_RATE,
+                                                                   yaw_rate_std * yaw_rate_std);
+
     geometry_msgs::msg::Vector3 dimensions = etsi_its_cpm_ts_msgs::access::getDimensionsOfPerceivedObject(cpm_obj);
-    perception_msgs::object_access::setLength(obj, dimensions.x);
-    perception_msgs::object_access::setWidth(obj, dimensions.y);
-    perception_msgs::object_access::setHeight(obj, dimensions.z);
+    perception_msgs::object_access::setLength(obj, dimensions.x, false);
+    perception_msgs::object_access::setWidth(obj, dimensions.y, false);
+    perception_msgs::object_access::setHeight(obj, dimensions.z, false);
+    auto [length_std, width_std, height_std] =
+        etsi_its_cpm_ts_msgs::access::getDimensionsConfidenceOfPerceivedObject(cpm_obj);
+    perception_msgs::object_access::setContinuousStateCovarianceAt(obj.state, perception_msgs::msg::ISCACTR::LENGTH,
+                                                                   perception_msgs::msg::ISCACTR::LENGTH,
+                                                                   length_std * length_std);
+    perception_msgs::object_access::setContinuousStateCovarianceAt(
+        obj.state, perception_msgs::msg::ISCACTR::WIDTH, perception_msgs::msg::ISCACTR::WIDTH, width_std * width_std);
+    perception_msgs::object_access::setContinuousStateCovarianceAt(obj.state, perception_msgs::msg::ISCACTR::HEIGHT,
+                                                                   perception_msgs::msg::ISCACTR::HEIGHT,
+                                                                   height_std * height_std);
 
     object_list.objects.push_back(obj);
   }
@@ -544,7 +622,7 @@ void objectlist2cpm(const perception_msgs::msg::ObjectList &object_list_raw,
   etsi_its_cpm_ts_msgs::msg::WrappedCpmContainer percieved_object_container;
   etsi_its_cpm_ts_msgs::access::initPerceivedObjectContainer(percieved_object_container, object_list->objects.size());
 
-  for (auto i = 0; i < object_list->objects.size(); ++i) {
+  for (auto i = 0ul; i < object_list->objects.size(); ++i) {
     etsi_its_cpm_ts_msgs::msg::PerceivedObject percieved_object;
 
     // init perceived object with mandatory fields (position and delta time)
@@ -554,34 +632,59 @@ void objectlist2cpm(const perception_msgs::msg::ObjectList &object_list_raw,
     utm_position.point = perception_msgs::object_access::getPosition(object_list->objects[i].state);
     etsi_its_cpm_ts_msgs::access::initPerceivedObjectWithUTMPosition(collective_perception_message, percieved_object,
                                                                      utm_position, 0);
+    double var_x = perception_msgs::object_access::getContinuousStateCovarianceAt(
+        object_list->objects[i].state, perception_msgs::msg::ISCACTR::X, perception_msgs::msg::ISCACTR::X);
+    double var_y = perception_msgs::object_access::getContinuousStateCovarianceAt(
+        object_list->objects[i].state, perception_msgs::msg::ISCACTR::Y, perception_msgs::msg::ISCACTR::Y);
+    double var_z = perception_msgs::object_access::getContinuousStateCovarianceAt(
+        object_list->objects[i].state, perception_msgs::msg::ISCACTR::Z, perception_msgs::msg::ISCACTR::Z);
+    etsi_its_cpm_ts_msgs::access::setUTMPositionOfPerceivedObject(collective_perception_message, percieved_object,
+                                                                  utm_position, std::sqrt(var_x), std::sqrt(var_y),
+                                                                  std::sqrt(var_z));
 
     // set id of object
     etsi_its_cpm_ts_msgs::access::setIdOfPerceivedObject(percieved_object, object_list->objects[i].id);
 
     // set yaw of object
     double yaw = perception_msgs::object_access::getYaw(object_list->objects[i].state);
-    etsi_its_cpm_ts_msgs::access::setYawOfPerceivedObject(percieved_object, yaw);
+    double var_yaw = perception_msgs::object_access::getContinuousStateCovarianceAt(
+        object_list->objects[i].state, perception_msgs::msg::ISCACTR::YAW, perception_msgs::msg::ISCACTR::YAW);
+    etsi_its_cpm_ts_msgs::access::setYawOfPerceivedObject(percieved_object, yaw, std::sqrt(var_yaw));
 
     // set velocity of object
-    geometry_msgs::msg::Vector3 velocity =
-        perception_msgs::object_access::getVelocityXYZ(object_list->objects[i].state);
-    etsi_its_cpm_ts_msgs::access::setVelocityOfPerceivedObject(percieved_object, velocity);
+    auto velocity = perception_msgs::object_access::getVelocityXYZ(object_list->objects[i].state);
+    auto cov_velocity = perception_msgs::object_access::getVelocityXYZWithCovariance(object_list->objects[i].state);
+    etsi_its_cpm_ts_msgs::access::setVelocityOfPerceivedObject(
+        percieved_object, velocity, std::sqrt(cov_velocity.covariance[0]), std::sqrt(cov_velocity.covariance[7]), 0);
 
     // set acceleration of object
-    geometry_msgs::msg::Vector3 acceleration =
-        perception_msgs::object_access::getAccelerationXYZ(object_list->objects[i].state);
-    etsi_its_cpm_ts_msgs::access::setAccelerationOfPerceivedObject(percieved_object, acceleration);
+    auto acceleration = perception_msgs::object_access::getAccelerationXYZ(object_list->objects[i].state);
+    auto cov_acceleration =
+        perception_msgs::object_access::getAccelerationXYZWithCovariance(object_list->objects[i].state);
+    etsi_its_cpm_ts_msgs::access::setAccelerationOfPerceivedObject(percieved_object, acceleration,
+                                                                   std::sqrt(cov_acceleration.covariance[0]),
+                                                                   std::sqrt(cov_acceleration.covariance[7]), 0);
 
     // set yaw rate of object
     double yaw_rate = perception_msgs::object_access::getYawRate(object_list->objects[i].state);
-    etsi_its_cpm_ts_msgs::access::setYawRateOfPerceivedObject(percieved_object, yaw_rate);
+    double var_yaw_rate = perception_msgs::object_access::getContinuousStateCovarianceAt(
+        object_list->objects[i].state, perception_msgs::msg::ISCACTR::YAW_RATE,
+        perception_msgs::msg::ISCACTR::YAW_RATE);
+    etsi_its_cpm_ts_msgs::access::setYawRateOfPerceivedObject(percieved_object, yaw_rate, std::sqrt(var_yaw_rate));
 
     // set dimensions of object
     geometry_msgs::msg::Vector3 dimensions;
     dimensions.x = perception_msgs::object_access::getLength(object_list->objects[i].state);
     dimensions.y = perception_msgs::object_access::getWidth(object_list->objects[i].state);
     dimensions.z = perception_msgs::object_access::getHeight(object_list->objects[i].state);
-    etsi_its_cpm_ts_msgs::access::setDimensionsOfPerceivedObject(percieved_object, dimensions);
+    double var_length = perception_msgs::object_access::getContinuousStateCovarianceAt(
+        object_list->objects[i].state, perception_msgs::msg::ISCACTR::LENGTH, perception_msgs::msg::ISCACTR::LENGTH);
+    double var_width = perception_msgs::object_access::getContinuousStateCovarianceAt(
+        object_list->objects[i].state, perception_msgs::msg::ISCACTR::WIDTH, perception_msgs::msg::ISCACTR::WIDTH);
+    double var_height = perception_msgs::object_access::getContinuousStateCovarianceAt(
+        object_list->objects[i].state, perception_msgs::msg::ISCACTR::HEIGHT, perception_msgs::msg::ISCACTR::HEIGHT);
+    etsi_its_cpm_ts_msgs::access::setDimensionsOfPerceivedObject(percieved_object, dimensions, std::sqrt(var_length),
+                                                                 std::sqrt(var_width), std::sqrt(var_height));
 
     // add object to container
     etsi_its_cpm_ts_msgs::access::addPerceivedObjectToContainer(percieved_object_container, percieved_object);
