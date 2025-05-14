@@ -254,7 +254,7 @@ void egodata2cam(const perception_msgs::msg::EgoData &ego_data_raw, etsi_its_cam
 
   // Set ITS PDU Header
   const uint64_t station_id = ego_data->vehicle_id;
-  etsi_its_cam_msgs::access::setItsPduHeader(cam, station_id /*, protocol_version = 0*/);
+  etsi_its_cam_msgs::access::setItsPduHeader(cam, station_id, protocol_version = 2);
 
   // Set GenerationDeltaTime
   const uint64_t unix_nanosecs = rclcpp::Time(ego_data->header.stamp).nanoseconds();
@@ -569,7 +569,7 @@ void objectlist2cpm(const perception_msgs::msg::ObjectList &object_list_raw,
                     etsi_its_cpm_ts_msgs::msg::CollectivePerceptionMessage &collective_perception_message,
                     tf2_ros::Buffer &tf_buffer_, int zone, bool is_northp, uint32_t station_id) {
   // set header
-  etsi_its_cpm_ts_msgs::access::setItsPduHeader(collective_perception_message, station_id /*, protocol_version = 0*/);
+  etsi_its_cpm_ts_msgs::access::setItsPduHeader(collective_perception_message, station_id, protocol_version = 2);
 
   // set reference position
   geometry_msgs::msg::TransformStamped tf;
