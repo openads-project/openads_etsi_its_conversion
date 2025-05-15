@@ -380,7 +380,8 @@ void egodata2cam(const perception_msgs::msg::EgoData &ego_data_raw, etsi_its_cam
 
       // Set Yaw Rate
       double yaw_rate = perception_msgs::object_access::getYawRate(state);
-      int yaw_rate_i = std::ceil(yaw_rate * 100 * 180 / M_PI);  // Ceil as the ETSI standard requires the value to be rounded up
+      int yaw_rate_i =
+          std::ceil(yaw_rate * 100 * 180 / M_PI);  // Ceil as the ETSI standard requires the value to be rounded up
       // Clip to min and max. Do this in the int domain as we don't want overflow before clipping.
       yaw_rate = std::max<int>(yaw_rate_i, cam.cam.cam_parameters.high_frequency_container
                                                .basic_vehicle_container_high_frequency.yaw_rate.yaw_rate_value.MIN);
