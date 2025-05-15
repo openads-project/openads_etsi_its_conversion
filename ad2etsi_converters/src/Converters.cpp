@@ -286,13 +286,10 @@ void egodata2cam(const perception_msgs::msg::EgoData &ego_data_raw, etsi_its_cam
   etsi_its_cam_msgs::access::setStationType(cam, station_type);
 
   // Set ReferencePosition
-  const geometry_msgs::msg::Pose pose = perception_msgs::object_access::getPose(state);
-  const auto &to_geo_center = state.reference_point.translation_to_geometric_center;
+  const auto pose = perception_msgs::object_access::getPose(state);
+  const auto centerposition = perception_msgs::object_access::getCenterPosition(state);
   geometry_msgs::msg::PointStamped point_stamped;
-  point_stamped.point = pose.position;
-  point_stamped.point.x += to_geo_center.x;
-  point_stamped.point.y += to_geo_center.y;
-  point_stamped.point.z += to_geo_center.z;
+  point_stamped.point = centerposition;
   point_stamped.header = ego_data->header;
 
   RCLCPP_DEBUG_STREAM(rclcpp::get_logger("ad2etsi_converter_node"),
