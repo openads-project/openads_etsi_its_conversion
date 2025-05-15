@@ -102,6 +102,10 @@ void cam2egodata(const etsi_its_cam_msgs::msg::CAM &cam, perception_msgs::msg::E
   }
 
   perception_msgs::object_access::setPosition(ego_data, point_stamped_utm.point);
+  ego_data.state.reference_point.value = ego_data.state.reference_point.GEOMETRIC_CENTER;
+  ego_data.state.reference_point.translation_to_geometric_center.x = 0;
+  ego_data.state.reference_point.translation_to_geometric_center.y = 0;
+  ego_data.state.reference_point.translation_to_geometric_center.z = 0;
   // Set Heading
   perception_msgs::object_access::setYaw(ego_data.state, heading_val);
 
@@ -197,7 +201,7 @@ void cam2egodata(const etsi_its_cam_msgs::msg::CAM &cam, perception_msgs::msg::E
   // Set Yaw Rate
   const int16_t yaw_rate = cam.cam.cam_parameters.high_frequency_container.basic_vehicle_container_high_frequency
                                .yaw_rate.yaw_rate_value.value;
-  perception_msgs::object_access::setYawRate(ego_data, yaw_rate * 0.01);
+  perception_msgs::object_access::setYawRate(ego_data, yaw_rate * 0.01 * M_PI / 180.0);
 
   // Set the other variables -> see basic, high and low frequency containers in the CAM message
 }
@@ -282,9 +286,10 @@ void egodata2cam(const perception_msgs::msg::EgoData &ego_data_raw, etsi_its_cam
   etsi_its_cam_msgs::access::setStationType(cam, station_type);
 
   // Set ReferencePosition
-  const geometry_msgs::msg::Pose pose = perception_msgs::object_access::getPose(state);
+  const auto pose = perception_msgs::object_access::getPose(state);
+  const auto centerposition = perception_msgs::object_access::getCenterPosition(state);
   geometry_msgs::msg::PointStamped point_stamped;
-  point_stamped.point = pose.position;
+  point_stamped.point = centerposition;
   point_stamped.header = ego_data->header;
 
   RCLCPP_DEBUG_STREAM(rclcpp::get_logger("ad2etsi_converter_node"),
@@ -375,7 +380,8 @@ void egodata2cam(const perception_msgs::msg::EgoData &ego_data_raw, etsi_its_cam
 
       // Set Yaw Rate
       double yaw_rate = perception_msgs::object_access::getYawRate(state);
-      int yaw_rate_i = std::ceil(yaw_rate * 100);  // Ceil as the ETSI standard requires the value to be rounded up
+      int yaw_rate_i =
+          std::ceil(yaw_rate * 100 * 180 / M_PI);  // Ceil as the ETSI standard requires the value to be rounded up
       // Clip to min and max. Do this in the int domain as we don't want overflow before clipping.
       yaw_rate = std::max<int>(yaw_rate_i, cam.cam.cam_parameters.high_frequency_container
                                                .basic_vehicle_container_high_frequency.yaw_rate.yaw_rate_value.MIN);
