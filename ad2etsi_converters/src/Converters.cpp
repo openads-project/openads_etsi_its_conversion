@@ -102,6 +102,10 @@ void cam2egodata(const etsi_its_cam_msgs::msg::CAM &cam, perception_msgs::msg::E
   }
 
   perception_msgs::object_access::setPosition(ego_data, point_stamped_utm.point);
+  ego_data.state.reference_point.value = ego_data.state.reference_point.GEOMETRIC_CENTER;
+  ego_data.state.reference_point.translation_to_geometric_center.x = 0;
+  ego_data.state.reference_point.translation_to_geometric_center.y = 0;
+  ego_data.state.reference_point.translation_to_geometric_center.z = 0;
   // Set Heading
   perception_msgs::object_access::setYaw(ego_data.state, heading_val);
 
@@ -283,8 +287,12 @@ void egodata2cam(const perception_msgs::msg::EgoData &ego_data_raw, etsi_its_cam
 
   // Set ReferencePosition
   const geometry_msgs::msg::Pose pose = perception_msgs::object_access::getPose(state);
+  const auto &to_geo_center = state.reference_point.translation_to_geometric_center;
   geometry_msgs::msg::PointStamped point_stamped;
   point_stamped.point = pose.position;
+  point_stamped.point.x += to_geo_center.x;
+  point_stamped.point.y += to_geo_center.y;
+  point_stamped.point.z += to_geo_center.z;
   point_stamped.header = ego_data->header;
 
   RCLCPP_DEBUG_STREAM(rclcpp::get_logger("ad2etsi_converter_node"),
