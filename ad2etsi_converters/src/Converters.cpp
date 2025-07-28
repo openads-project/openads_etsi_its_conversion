@@ -477,6 +477,8 @@ void cpm2objectlist(const etsi_its_cpm_ts_msgs::msg::CollectivePerceptionMessage
   object_list.header.stamp.sec = unix_nanoseconds / 1000000000ul;
   object_list.header.stamp.nanosec = unix_nanoseconds % 1000000000ul;
 
+  auto station_id = etsi_its_cpm_ts_msgs::access::getStationID(cpm);
+
   // get reference position
   geometry_msgs::msg::PointStamped reference_position = etsi_its_cpm_ts_msgs::access::getUTMPosition(cpm);
   object_list.header.frame_id = reference_position.header.frame_id;
@@ -499,6 +501,8 @@ void cpm2objectlist(const etsi_its_cpm_ts_msgs::msg::CollectivePerceptionMessage
         etsi_its_cpm_ts_msgs::access::getUTMPositionOfPerceivedObject(cpm, cpm_obj);
     obj.state.header.frame_id = utm_position.header.frame_id;
     obj.state.header.stamp = object_list.header.stamp;
+
+    obj.state.sensor_id = {station_id};
 
     auto [x_std, y_std, z_std] = etsi_its_cpm_ts_msgs::access::getPositionConfidenceOfPerceivedObject(cpm_obj);
 
