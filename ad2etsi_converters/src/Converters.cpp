@@ -510,7 +510,7 @@ void cpm2objectlist(const etsi_its_cpm_ts_msgs::msg::CollectivePerceptionMessage
     perception_msgs::object_access::setContinuousStateCovarianceAt(obj.state, perception_msgs::msg::ISCACTR::X,
                                                                    perception_msgs::msg::ISCACTR::X, x_std * x_std);
     perception_msgs::object_access::setContinuousStateCovarianceAt(obj.state, perception_msgs::msg::ISCACTR::Y,
-                                                                   perception_msgs::msg::ISCACTR::Y, y_std * y_std);
+                                                                  //  perception_msgs::msg::ISCACTR::Y, y_std * y_std);
     perception_msgs::object_access::setContinuousStateCovarianceAt(obj.state, perception_msgs::msg::ISCACTR::Z,
                                                                    perception_msgs::msg::ISCACTR::Z, z_std * z_std);
 
