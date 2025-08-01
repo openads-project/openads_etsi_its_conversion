@@ -510,7 +510,7 @@ void cpm2objectlist(const etsi_its_cpm_ts_msgs::msg::CollectivePerceptionMessage
     perception_msgs::object_access::setContinuousStateCovarianceAt(obj.state, perception_msgs::msg::ISCACTR::X,
                                                                    perception_msgs::msg::ISCACTR::X, x_std * x_std);
     perception_msgs::object_access::setContinuousStateCovarianceAt(obj.state, perception_msgs::msg::ISCACTR::Y,
-                                                                  //  perception_msgs::msg::ISCACTR::Y, y_std * y_std);
+                                                                   perception_msgs::msg::ISCACTR::Y, y_std * y_std);
     perception_msgs::object_access::setContinuousStateCovarianceAt(obj.state, perception_msgs::msg::ISCACTR::Z,
                                                                    perception_msgs::msg::ISCACTR::Z, z_std * z_std);
 
@@ -851,11 +851,9 @@ void objectlist2cpm(const perception_msgs::msg::ObjectList &object_list_raw,
         default:
           RCLCPP_WARN_STREAM(rclcpp::get_logger("ad2etsi_converter_node"),
                              "O->C: Object with id " << object_list->objects[i].id
-                                                     << " has unknown classification type: "
-                                                     << class_with_prob.type);
+                                                     << " has unknown classification type: " << class_with_prob.type);
           cpm_class.object_class.choice = etsi_its_cpm_ts_msgs::msg::ObjectClass::CHOICE_VEHICLE_SUB_CLASS;
-          cpm_class.object_class.vehicle_sub_class.value =
-              etsi_its_cpm_ts_msgs::msg::TrafficParticipantType::UNKNOWN;
+          cpm_class.object_class.vehicle_sub_class.value = etsi_its_cpm_ts_msgs::msg::TrafficParticipantType::UNKNOWN;
           break;
       }
       cpm_class.confidence.value =
