@@ -682,8 +682,8 @@ void objectlist2cpm(const perception_msgs::msg::ObjectList &object_list_raw,
       var_vel_x = std::numeric_limits<double>::infinity();  // If the covariance is negative, set it to infinity
     if (var_vel_y < 0)
       var_vel_y = std::numeric_limits<double>::infinity();  // If the covariance is negative, set it to infinity
-    etsi_its_cpm_ts_msgs::access::setVelocityOfPerceivedObject(
-        percieved_object, velocity, std::sqrt(var_vel_x), std::sqrt(var_vel_y), 0);
+    etsi_its_cpm_ts_msgs::access::setVelocityOfPerceivedObject(percieved_object, velocity, std::sqrt(var_vel_x),
+                                                               std::sqrt(var_vel_y), 0);
 
     // set acceleration of object
     auto acceleration = perception_msgs::object_access::getAccelerationXYZ(object_list->objects[i].state);
@@ -695,8 +695,7 @@ void objectlist2cpm(const perception_msgs::msg::ObjectList &object_list_raw,
       var_acc_x = std::numeric_limits<double>::infinity();  // If the covariance is negative, set it to infinity
     if (var_acc_y < 0)
       var_acc_y = std::numeric_limits<double>::infinity();  // If the covariance is negative, set it to infinity
-    etsi_its_cpm_ts_msgs::access::setAccelerationOfPerceivedObject(percieved_object, acceleration,
-                                                                   std::sqrt(var_acc_x),
+    etsi_its_cpm_ts_msgs::access::setAccelerationOfPerceivedObject(percieved_object, acceleration, std::sqrt(var_acc_x),
                                                                    std::sqrt(var_acc_y), 0);
 
     // set yaw rate of object
