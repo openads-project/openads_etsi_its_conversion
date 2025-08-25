@@ -199,9 +199,14 @@ void cam2egodata(const etsi_its_cam_msgs::msg::CAM &cam, perception_msgs::msg::E
   }
 
   // Set Yaw Rate
-  const int16_t yaw_rate = cam.cam.cam_parameters.high_frequency_container.basic_vehicle_container_high_frequency
-                               .yaw_rate.yaw_rate_value.value;
-  perception_msgs::object_access::setYawRate(ego_data, yaw_rate * 0.01 * M_PI / 180.0);
+  const auto yaw_rate_deg = etsi_its_cam_msgs::access::getYawRate(cam);
+  perception_msgs::object_access::setYawRate(ego_data, yaw_rate_deg * M_PI / 180.0, false);
+
+  const auto yaw_rate_std_deg = etsi_its_cam_msgs::access::getYawRateConfidence(cam);
+  const auto yaw_rate_std_rad = yaw_rate_std_deg * M_PI / 180.0;
+  perception_msgs::object_access::setContinuousStateCovarianceAt(ego_data.state, perception_msgs::msg::EGO::YAW_RATE,
+                                                                 perception_msgs::msg::EGO::YAW_RATE,
+                                                                 yaw_rate_std_rad * yaw_rate_std_rad);
 
   // Set the other variables -> see basic, high and low frequency containers in the CAM message
 }
@@ -388,15 +393,9 @@ void egodata2cam(const perception_msgs::msg::EgoData &ego_data_raw, etsi_its_cam
 
       // Set Yaw Rate
       double yaw_rate = perception_msgs::object_access::getYawRate(state);
-      int yaw_rate_i =
-          std::ceil(yaw_rate * 100 * 180 / M_PI);  // Ceil as the ETSI standard requires the value to be rounded up
-      // Clip to min and max. Do this in the int domain as we don't want overflow before clipping.
-      yaw_rate = std::max<int>(yaw_rate_i, cam.cam.cam_parameters.high_frequency_container
-                                               .basic_vehicle_container_high_frequency.yaw_rate.yaw_rate_value.MIN);
-      yaw_rate = std::min<int>(yaw_rate_i, cam.cam.cam_parameters.high_frequency_container
-                                               .basic_vehicle_container_high_frequency.yaw_rate.yaw_rate_value.MAX);
-      cam.cam.cam_parameters.high_frequency_container.basic_vehicle_container_high_frequency.yaw_rate.yaw_rate_value
-          .value = static_cast<int16_t>(yaw_rate);
+      double yaw_rate_var = perception_msgs::object_access::getContinuousStateCovarianceAt(
+          state, perception_msgs::msg::EGO::YAW_RATE, perception_msgs::msg::EGO::YAW_RATE);
+      etsi_its_cam_msgs::access::setYawRate(cam, yaw_rate * 180.0 / M_PI, std::sqrt(yaw_rate_var) * 180.0 / M_PI);
 
       // Set Acceleration Control (optional) TODO
 
@@ -486,6 +485,8 @@ void cpm2objectlist(const etsi_its_cpm_ts_msgs::msg::CollectivePerceptionMessage
   object_list.header.stamp.sec = unix_nanoseconds / 1000000000ul;
   object_list.header.stamp.nanosec = unix_nanoseconds % 1000000000ul;
 
+  auto station_id = etsi_its_cpm_ts_msgs::access::getStationID(cpm);
+
   // get reference position
   geometry_msgs::msg::PointStamped reference_position = etsi_its_cpm_ts_msgs::access::getUTMPosition(cpm);
   object_list.header.frame_id = reference_position.header.frame_id;
@@ -499,7 +500,7 @@ void cpm2objectlist(const etsi_its_cpm_ts_msgs::msg::CollectivePerceptionMessage
 
   // loop through all perceived objects
   for (int i = 0; i < number_of_perceived_objects; i++) {
-    perception_msgs::msg::Object obj;
+    perception_msgs::msg::Object &obj = object_list.objects.emplace_back();
     etsi_its_cpm_ts_msgs::msg::PerceivedObject cpm_obj = etsi_its_cpm_ts_msgs::access::getPerceivedObject(container, i);
     perception_msgs::object_access::initializeState(obj, perception_msgs::ISCACTR::MODEL_ID);
     obj.id = etsi_its_cpm_ts_msgs::access::getIdOfPerceivedObject(cpm_obj);
@@ -508,6 +509,8 @@ void cpm2objectlist(const etsi_its_cpm_ts_msgs::msg::CollectivePerceptionMessage
         etsi_its_cpm_ts_msgs::access::getUTMPositionOfPerceivedObject(cpm, cpm_obj);
     obj.state.header.frame_id = utm_position.header.frame_id;
     obj.state.header.stamp = object_list.header.stamp;
+
+    obj.state.sensor_id = {station_id};
 
     auto [x_std, y_std, z_std] = etsi_its_cpm_ts_msgs::access::getPositionConfidenceOfPerceivedObject(cpm_obj);
 
@@ -558,8 +561,71 @@ void cpm2objectlist(const etsi_its_cpm_ts_msgs::msg::CollectivePerceptionMessage
     perception_msgs::object_access::setContinuousStateCovarianceAt(obj.state, perception_msgs::msg::ISCACTR::HEIGHT,
                                                                    perception_msgs::msg::ISCACTR::HEIGHT,
                                                                    height_std * height_std);
-
-    object_list.objects.push_back(obj);
+    // Classification
+    if (cpm_obj.classification_is_present) {
+      for (const auto &classification : cpm_obj.classification.array) {
+        auto &pi_class = obj.state.classifications.emplace_back();
+        switch (classification.object_class.choice) {
+          case etsi_its_cpm_ts_msgs::msg::ObjectClass::CHOICE_VEHICLE_SUB_CLASS:
+            switch (classification.object_class.vehicle_sub_class.value) {
+              case etsi_its_cpm_ts_msgs::msg::TrafficParticipantType::PASSENGER_CAR:
+                pi_class.type = perception_msgs::msg::ObjectClassification::CAR;
+                break;
+              case etsi_its_cpm_ts_msgs::msg::TrafficParticipantType::HEAVY_TRUCK:
+                pi_class.type = perception_msgs::msg::ObjectClassification::TRUCK;
+                break;
+              case etsi_its_cpm_ts_msgs::msg::TrafficParticipantType::LIGHT_TRUCK:
+                pi_class.type = perception_msgs::msg::ObjectClassification::VAN;
+                break;
+              case etsi_its_cpm_ts_msgs::msg::TrafficParticipantType::BUS:
+                pi_class.type = perception_msgs::msg::ObjectClassification::BUS;
+                break;
+              case etsi_its_cpm_ts_msgs::msg::TrafficParticipantType::TRAM:
+                pi_class.type = perception_msgs::msg::ObjectClassification::TRAIN;
+                break;
+              case etsi_its_cpm_ts_msgs::msg::TrafficParticipantType::TRAILER:
+                pi_class.type = perception_msgs::msg::ObjectClassification::TRAILER;
+                break;
+              case etsi_its_cpm_ts_msgs::msg::TrafficParticipantType::UNKNOWN:
+              default:
+                pi_class.type = perception_msgs::msg::ObjectClassification::UNKNOWN;
+                break;
+            }
+            break;
+          case etsi_its_cpm_ts_msgs::msg::ObjectClass::CHOICE_VRU_SUB_CLASS:
+            switch (classification.object_class.vru_sub_class.choice) {
+              case etsi_its_cpm_ts_msgs::msg::VruProfileAndSubprofile::CHOICE_PEDESTRIAN:
+                pi_class.type = perception_msgs::msg::ObjectClassification::PEDESTRIAN;
+                break;
+              case etsi_its_cpm_ts_msgs::msg::VruProfileAndSubprofile::CHOICE_BICYCLIST_AND_LIGHT_VRU_VEHICLE:
+                pi_class.type = perception_msgs::msg::ObjectClassification::BICYCLE;
+                break;
+              case etsi_its_cpm_ts_msgs::msg::VruProfileAndSubprofile::CHOICE_MOTORCYCLIST:
+                pi_class.type = perception_msgs::msg::ObjectClassification::MOTORBIKE;
+                break;
+              case etsi_its_cpm_ts_msgs::msg::VruProfileAndSubprofile::CHOICE_ANIMAL:
+                pi_class.type = perception_msgs::msg::ObjectClassification::ANIMAL;
+                break;
+              default:
+                pi_class.type = perception_msgs::msg::ObjectClassification::UNKNOWN;
+                break;
+            }
+            break;
+          case etsi_its_cpm_ts_msgs::msg::ObjectClass::CHOICE_OTHER_SUB_CLASS:
+            switch (classification.object_class.other_sub_class.value) {
+              case etsi_its_cpm_ts_msgs::msg::OtherSubClass::UNKNOWN:
+              default:
+                pi_class.type = perception_msgs::msg::ObjectClassification::ROAD_OBSTACLE;
+                break;
+            }
+            break;
+          default:
+            pi_class.type = perception_msgs::msg::ObjectClassification::UNKNOWN;
+            break;
+        }
+        pi_class.probability = static_cast<double>(classification.confidence.value) / 100.0;
+      }
+    }
   }
 }
 
@@ -726,6 +792,111 @@ void objectlist2cpm(const perception_msgs::msg::ObjectList &object_list_raw,
       var_height = std::numeric_limits<double>::infinity();  // If the covariance is negative, set it to infinity
     etsi_its_cpm_ts_msgs::access::setDimensionsOfPerceivedObject(percieved_object, dimensions, std::sqrt(var_length),
                                                                  std::sqrt(var_width), std::sqrt(var_height));
+
+    // set class of object
+    auto classes_copy = object_list->objects[i].state.classifications;
+    if (classes_copy.empty()) {
+      RCLCPP_INFO_STREAM(rclcpp::get_logger("ad2etsi_converter_node"),
+                         "O->C: Object with id " << object_list->objects[i].id << " has no classification.");
+    }
+    std::sort(
+        classes_copy.begin(), classes_copy.end(),
+        [](const perception_msgs::msg::ObjectClassification &a, const perception_msgs::msg::ObjectClassification &b) {
+          return a.probability > b.probability;  // Sort by probability, descending
+        });
+    uint8_t counter{0};
+    for (const auto &class_with_prob : classes_copy) {
+      // Add maximum 8 most probable classes
+      // and ignore classes with probability <1%
+      if (counter >= 8u || class_with_prob.probability < 0.01) {
+        break;
+      }
+      ++counter;
+
+      auto &cpm_class = percieved_object.classification.array.emplace_back();
+
+      switch (class_with_prob.type) {
+        case perception_msgs::msg::ObjectClassification::UNCLASSIFIED:
+        case perception_msgs::msg::ObjectClassification::UNKNOWN:
+          cpm_class.object_class.choice = etsi_its_cpm_ts_msgs::msg::ObjectClass::CHOICE_VEHICLE_SUB_CLASS;
+          cpm_class.object_class.vehicle_sub_class.value = etsi_its_cpm_ts_msgs::msg::TrafficParticipantType::UNKNOWN;
+          break;
+        case perception_msgs::msg::ObjectClassification::PEDESTRIAN:
+          cpm_class.object_class.choice = etsi_its_cpm_ts_msgs::msg::ObjectClass::CHOICE_VRU_SUB_CLASS;
+          cpm_class.object_class.vru_sub_class.choice =
+              etsi_its_cpm_ts_msgs::msg::VruProfileAndSubprofile::CHOICE_PEDESTRIAN;
+          cpm_class.object_class.vru_sub_class.pedestrian.value =
+              etsi_its_cpm_ts_msgs::msg::VruSubProfilePedestrian::UNAVAILABLE;
+          break;
+        case perception_msgs::msg::ObjectClassification::BICYCLE:
+        case perception_msgs::msg::ObjectClassification::BIKE_UNION:
+          cpm_class.object_class.choice = etsi_its_cpm_ts_msgs::msg::ObjectClass::CHOICE_VRU_SUB_CLASS;
+          cpm_class.object_class.vru_sub_class.choice =
+              etsi_its_cpm_ts_msgs::msg::VruProfileAndSubprofile::CHOICE_BICYCLIST_AND_LIGHT_VRU_VEHICLE;
+          cpm_class.object_class.vru_sub_class.bicyclist_and_light_vru_vehicle.value =
+              etsi_its_cpm_ts_msgs::msg::VruSubProfileBicyclist::UNAVAILABLE;
+          break;
+        case perception_msgs::msg::ObjectClassification::MOTORBIKE:
+          cpm_class.object_class.choice = etsi_its_cpm_ts_msgs::msg::ObjectClass::CHOICE_VRU_SUB_CLASS;
+          cpm_class.object_class.vru_sub_class.choice =
+              etsi_its_cpm_ts_msgs::msg::VruProfileAndSubprofile::CHOICE_MOTORCYCLIST;
+          cpm_class.object_class.vru_sub_class.motorcyclist.value =
+              etsi_its_cpm_ts_msgs::msg::VruSubProfileMotorcyclist::UNAVAILABLE;
+          break;
+        case perception_msgs::msg::ObjectClassification::CAR:
+        case perception_msgs::msg::ObjectClassification::CAR_UNION:
+          cpm_class.object_class.choice = etsi_its_cpm_ts_msgs::msg::ObjectClass::CHOICE_VEHICLE_SUB_CLASS;
+          cpm_class.object_class.vehicle_sub_class.value =
+              etsi_its_cpm_ts_msgs::msg::TrafficParticipantType::PASSENGER_CAR;
+          break;
+        case perception_msgs::msg::ObjectClassification::TRUCK:
+        case perception_msgs::msg::ObjectClassification::TRUCK_UNION:
+          cpm_class.object_class.choice = etsi_its_cpm_ts_msgs::msg::ObjectClass::CHOICE_VEHICLE_SUB_CLASS;
+          cpm_class.object_class.vehicle_sub_class.value =
+              etsi_its_cpm_ts_msgs::msg::TrafficParticipantType::HEAVY_TRUCK;
+          break;
+        case perception_msgs::msg::ObjectClassification::VAN:
+          cpm_class.object_class.choice = etsi_its_cpm_ts_msgs::msg::ObjectClass::CHOICE_VEHICLE_SUB_CLASS;
+          cpm_class.object_class.vehicle_sub_class.value =
+              etsi_its_cpm_ts_msgs::msg::TrafficParticipantType::LIGHT_TRUCK;
+          break;
+        case perception_msgs::msg::ObjectClassification::BUS:
+          cpm_class.object_class.choice = etsi_its_cpm_ts_msgs::msg::ObjectClass::CHOICE_VEHICLE_SUB_CLASS;
+          cpm_class.object_class.vehicle_sub_class.value = etsi_its_cpm_ts_msgs::msg::TrafficParticipantType::BUS;
+          break;
+        case perception_msgs::msg::ObjectClassification::ANIMAL:
+          cpm_class.object_class.choice = etsi_its_cpm_ts_msgs::msg::ObjectClass::CHOICE_VRU_SUB_CLASS;
+          cpm_class.object_class.vru_sub_class.choice =
+              etsi_its_cpm_ts_msgs::msg::VruProfileAndSubprofile::CHOICE_ANIMAL;
+          cpm_class.object_class.vru_sub_class.animal.value =
+              etsi_its_cpm_ts_msgs::msg::VruSubProfileAnimal::UNAVAILABLE;
+          break;
+        case perception_msgs::msg::ObjectClassification::ROAD_OBSTACLE:
+          cpm_class.object_class.choice = etsi_its_cpm_ts_msgs::msg::ObjectClass::CHOICE_OTHER_SUB_CLASS;
+          cpm_class.object_class.other_sub_class.value = etsi_its_cpm_ts_msgs::msg::OtherSubClass::UNKNOWN;
+          break;
+        case perception_msgs::msg::ObjectClassification::TRAIN:
+          cpm_class.object_class.choice = etsi_its_cpm_ts_msgs::msg::ObjectClass::CHOICE_VEHICLE_SUB_CLASS;
+          cpm_class.object_class.vehicle_sub_class.value = etsi_its_cpm_ts_msgs::msg::TrafficParticipantType::TRAM;
+          break;
+        case perception_msgs::msg::ObjectClassification::TRAILER:
+          cpm_class.object_class.choice = etsi_its_cpm_ts_msgs::msg::ObjectClass::CHOICE_VEHICLE_SUB_CLASS;
+          cpm_class.object_class.vehicle_sub_class.value = etsi_its_cpm_ts_msgs::msg::TrafficParticipantType::TRAILER;
+          break;
+        default:
+          RCLCPP_WARN_STREAM(rclcpp::get_logger("ad2etsi_converter_node"),
+                             "O->C: Object with id " << object_list->objects[i].id
+                                                     << " has unknown classification type: " << class_with_prob.type);
+          cpm_class.object_class.choice = etsi_its_cpm_ts_msgs::msg::ObjectClass::CHOICE_VEHICLE_SUB_CLASS;
+          cpm_class.object_class.vehicle_sub_class.value = etsi_its_cpm_ts_msgs::msg::TrafficParticipantType::UNKNOWN;
+          break;
+      }
+      cpm_class.confidence.value =
+          static_cast<uint8_t>(class_with_prob.probability * 100.0);  // convert to percentag  e
+    }
+    if (!percieved_object.classification.array.empty()) {
+      percieved_object.classification_is_present = true;
+    }
 
     // add object to container
     etsi_its_cpm_ts_msgs::access::addPerceivedObjectToContainer(percieved_object_container, percieved_object);
