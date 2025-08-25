@@ -395,6 +395,8 @@ void egodata2cam(const perception_msgs::msg::EgoData &ego_data_raw, etsi_its_cam
       double yaw_rate = perception_msgs::object_access::getYawRate(state);
       double yaw_rate_var = perception_msgs::object_access::getContinuousStateCovarianceAt(
           state, perception_msgs::msg::EGO::YAW_RATE, perception_msgs::msg::EGO::YAW_RATE);
+      if (yaw_rate_var < 0)
+        yaw_rate_var = std::numeric_limits<double>::infinity();  // If the covariance is negative, set it to infinity
       etsi_its_cam_msgs::access::setYawRate(cam, yaw_rate * 180.0 / M_PI, std::sqrt(yaw_rate_var) * 180.0 / M_PI);
 
       // Set Acceleration Control (optional) TODO
