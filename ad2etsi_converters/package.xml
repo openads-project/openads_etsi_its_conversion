@@ -3,8 +3,8 @@
 <package format="3">
 
   <name>ad2etsi_converters</name>
-  <version>0.0.0</version>
-  <description>Package with a library that converts between AD messages (e.g. perception_interfaces) and ETSI messages (e.g. CAM)</description>
+  <version>1.0.0</version>
+  <description>Library for generating etsi_its_msgs based on perception_msgs</description>
   <maintainer email="fabian.thomsen@ika.rwth-aachen.de">Fabian Thomsen</maintainer>
   <license>TODO: License declaration</license>
 

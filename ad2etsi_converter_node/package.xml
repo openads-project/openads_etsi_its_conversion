@@ -3,8 +3,8 @@
 <package format="3">
 
   <name>ad2etsi_converter_node</name>
-  <version>0.1.0</version>
-  <description>Node that converts between AD messages and ETSI messages</description>
+  <version>1.0.0</version>
+  <description>Generates etsi_its_msgs based on perception_msgs</description>
   <maintainer email="fabian.thomsen@ika.rwth-aachen.de">Fabian Thomsen</maintainer>
   <license>TODO: License declaration</license>
 
