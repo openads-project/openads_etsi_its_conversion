@@ -43,33 +43,41 @@ using st = etsi_its_cam_msgs::msg::StationType;
 using oc = perception_msgs::msg::ObjectClassification;
 
 // Map from CAM StationType to perception_msgs ObjectClassification
+// Following the perception_interfaces class taxonomy (ika-rwth-aachen/perception_interfaces#18),
+// LIGHT_TRUCK/TRAILER/TRAM are mapped to their non-deprecated replacements CAR/UTILITY/UTILITY,
+// and SPECIAL_VEHICLES is now covered by the broadened UTILITY class instead of UNCLASSIFIED.
 const std::map<uint8_t, uint8_t> cam2egodataType{{st::UNKNOWN, oc::UNKNOWN},
                                                  {st::PEDESTRIAN, oc::PEDESTRIAN},
                                                  {st::CYCLIST, oc::BICYCLE},
-                                                 {st::MOPED, oc::MOTORBIKE},
-                                                 {st::MOTORCYCLE, oc::MOTORBIKE},
+                                                 {st::MOPED, oc::MOTORCYCLE},
+                                                 {st::MOTORCYCLE, oc::MOTORCYCLE},
                                                  {st::PASSENGER_CAR, oc::CAR},
                                                  {st::BUS, oc::BUS},
-                                                 {st::LIGHT_TRUCK, oc::VAN},
-                                                 {st::HEAVY_TRUCK, oc::TRUCK},
-                                                 {st::TRAILER, oc::TRAILER},
-                                                 {st::SPECIAL_VEHICLES, oc::UNCLASSIFIED},
-                                                 {st::TRAM, oc::TRAIN},
+                                                 {st::LIGHT_TRUCK, oc::CAR},
+                                                 {st::HEAVY_TRUCK, oc::UTILITY},
+                                                 {st::TRAILER, oc::UTILITY},
+                                                 {st::SPECIAL_VEHICLES, oc::UTILITY},
+                                                 {st::TRAM, oc::UTILITY},
                                                  {st::ROAD_SIDE_UNIT, oc::UNCLASSIFIED}};
 
 // Map from perception_msgs ObjectClassification to CAM StationType
+// Deprecated classes (VAN, TRAIN, TRAILER, CAR_UNION, TRUCK_UNION, BIKE_UNION) are kept here so
+// that legacy/recorded EgoData messages still using them convert correctly; new conversions from
+// ad2etsi should no longer produce those classes (see cam2egodataType above).
 const std::map<uint8_t, uint8_t> egodata2camType{{oc::UNCLASSIFIED, st::UNKNOWN},
                                                  {oc::PEDESTRIAN, st::PEDESTRIAN},
                                                  {oc::BICYCLE, st::CYCLIST},
-                                                 {oc::MOTORBIKE, st::MOTORCYCLE},
+                                                 {oc::MOTORCYCLE, st::MOTORCYCLE},
                                                  {oc::CAR, st::PASSENGER_CAR},
-                                                 {oc::TRUCK, st::HEAVY_TRUCK},
+                                                 {oc::UTILITY, st::HEAVY_TRUCK},
                                                  {oc::VAN, st::LIGHT_TRUCK},
                                                  {oc::BUS, st::BUS},
                                                  {oc::ANIMAL, st::UNKNOWN},
                                                  {oc::ROAD_OBSTACLE, st::UNKNOWN},
                                                  {oc::TRAIN, st::TRAM},
                                                  {oc::TRAILER, st::TRAILER},
+                                                 {oc::VRU, st::UNKNOWN},
+                                                 {oc::MICRO, st::UNKNOWN},
                                                  {oc::CAR_UNION, st::PASSENGER_CAR},
                                                  {oc::TRUCK_UNION, st::HEAVY_TRUCK},
                                                  {oc::BIKE_UNION, st::CYCLIST},
