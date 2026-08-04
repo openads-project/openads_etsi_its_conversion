@@ -596,7 +596,6 @@ void cpm2objectlist(const etsi_its_cpm_ts_msgs::msg::CollectivePerceptionMessage
                 pi_class.type = perception_msgs::msg::ObjectClassification::PEDESTRIAN;
                 break;
               case etsi_its_cpm_ts_msgs::msg::VruProfileAndSubprofile::CHOICE_BICYCLIST_AND_LIGHT_VRU_VEHICLE:
-                // Distinguish the new VRU/MICRO classes from plain BICYCLE using the light-VRU-vehicle sub-profile.
                 switch (classification.object_class.vru_sub_class.bicyclist_and_light_vru_vehicle.value) {
                   case etsi_its_cpm_ts_msgs::msg::VruSubProfileBicyclist::WHEELCHAIR_USER:
                     pi_class.type = perception_msgs::msg::ObjectClassification::VRU;
