@@ -569,17 +569,11 @@ void cpm2objectlist(const etsi_its_cpm_ts_msgs::msg::CollectivePerceptionMessage
         auto &pi_class = obj.state.classifications.emplace_back();
         switch (classification.object_class.choice) {
           case etsi_its_cpm_ts_msgs::msg::ObjectClass::CHOICE_VEHICLE_SUB_CLASS:
-            // Following the perception_interfaces class taxonomy (ika-rwth-aachen/perception_interfaces#18):
-            // LIGHT_TRUCK maps to CAR (replacing deprecated VAN), and HEAVY_TRUCK/TRAILER/TRAM/
-            // SPECIAL_VEHICLE/AGRICULTURAL all map to the broadened UTILITY class (replacing
-            // deprecated TRUCK/TRAILER/TRAIN and covering previously unmapped subtypes).
             switch (classification.object_class.vehicle_sub_class.value) {
               case etsi_its_cpm_ts_msgs::msg::TrafficParticipantType::PASSENGER_CAR:
                 pi_class.type = perception_msgs::msg::ObjectClassification::CAR;
                 break;
               case etsi_its_cpm_ts_msgs::msg::TrafficParticipantType::LIGHT_TRUCK:
-                pi_class.type = perception_msgs::msg::ObjectClassification::CAR;
-                break;
               case etsi_its_cpm_ts_msgs::msg::TrafficParticipantType::HEAVY_TRUCK:
               case etsi_its_cpm_ts_msgs::msg::TrafficParticipantType::TRAILER:
               case etsi_its_cpm_ts_msgs::msg::TrafficParticipantType::SPECIAL_VEHICLE:
@@ -615,6 +609,10 @@ void cpm2objectlist(const etsi_its_cpm_ts_msgs::msg::CollectivePerceptionMessage
                   case etsi_its_cpm_ts_msgs::msg::VruSubProfileBicyclist::HORSE_AND_RIDER:
                     pi_class.type = perception_msgs::msg::ObjectClassification::ANIMAL;
                     break;
+                  case etsi_its_cpm_ts_msgs::msg::VruSubProfileBicyclist::UNAVAILABLE:
+                  case etsi_its_cpm_ts_msgs::msg::VruSubProfileBicyclist::BICYCLIST:
+                  case etsi_its_cpm_ts_msgs::msg::VruSubProfileBicyclist::PEDELEC:
+                  case etsi_its_cpm_ts_msgs::msg::VruSubProfileBicyclist::SPEED_PEDELEC:
                   default:
                     pi_class.type = perception_msgs::msg::ObjectClassification::BICYCLE;
                     break;
@@ -838,6 +836,7 @@ void objectlist2cpm(const perception_msgs::msg::ObjectList &object_list_raw,
           cpm_class.object_class.vehicle_sub_class.value = etsi_its_cpm_ts_msgs::msg::TrafficParticipantType::UNKNOWN;
           break;
         case perception_msgs::msg::ObjectClassification::PEDESTRIAN:
+        case perception_msgs::msg::ObjectClassification::VRU:
           cpm_class.object_class.choice = etsi_its_cpm_ts_msgs::msg::ObjectClass::CHOICE_VRU_SUB_CLASS;
           cpm_class.object_class.vru_sub_class.choice =
               etsi_its_cpm_ts_msgs::msg::VruProfileAndSubprofile::CHOICE_PEDESTRIAN;
@@ -861,6 +860,7 @@ void objectlist2cpm(const perception_msgs::msg::ObjectList &object_list_raw,
           break;
         case perception_msgs::msg::ObjectClassification::CAR:
         case perception_msgs::msg::ObjectClassification::CAR_UNION:
+        case perception_msgs::msg::ObjectClassification::VAN:
           cpm_class.object_class.choice = etsi_its_cpm_ts_msgs::msg::ObjectClass::CHOICE_VEHICLE_SUB_CLASS;
           cpm_class.object_class.vehicle_sub_class.value =
               etsi_its_cpm_ts_msgs::msg::TrafficParticipantType::PASSENGER_CAR;
@@ -870,11 +870,6 @@ void objectlist2cpm(const perception_msgs::msg::ObjectList &object_list_raw,
           cpm_class.object_class.choice = etsi_its_cpm_ts_msgs::msg::ObjectClass::CHOICE_VEHICLE_SUB_CLASS;
           cpm_class.object_class.vehicle_sub_class.value =
               etsi_its_cpm_ts_msgs::msg::TrafficParticipantType::HEAVY_TRUCK;
-          break;
-        case perception_msgs::msg::ObjectClassification::VAN:
-          cpm_class.object_class.choice = etsi_its_cpm_ts_msgs::msg::ObjectClass::CHOICE_VEHICLE_SUB_CLASS;
-          cpm_class.object_class.vehicle_sub_class.value =
-              etsi_its_cpm_ts_msgs::msg::TrafficParticipantType::LIGHT_TRUCK;
           break;
         case perception_msgs::msg::ObjectClassification::BUS:
           cpm_class.object_class.choice = etsi_its_cpm_ts_msgs::msg::ObjectClass::CHOICE_VEHICLE_SUB_CLASS;
@@ -899,19 +894,12 @@ void objectlist2cpm(const perception_msgs::msg::ObjectList &object_list_raw,
           cpm_class.object_class.choice = etsi_its_cpm_ts_msgs::msg::ObjectClass::CHOICE_VEHICLE_SUB_CLASS;
           cpm_class.object_class.vehicle_sub_class.value = etsi_its_cpm_ts_msgs::msg::TrafficParticipantType::TRAILER;
           break;
-        case perception_msgs::msg::ObjectClassification::VRU:
-          cpm_class.object_class.choice = etsi_its_cpm_ts_msgs::msg::ObjectClass::CHOICE_VRU_SUB_CLASS;
-          cpm_class.object_class.vru_sub_class.choice =
-              etsi_its_cpm_ts_msgs::msg::VruProfileAndSubprofile::CHOICE_BICYCLIST_AND_LIGHT_VRU_VEHICLE;
-          cpm_class.object_class.vru_sub_class.bicyclist_and_light_vru_vehicle.value =
-              etsi_its_cpm_ts_msgs::msg::VruSubProfileBicyclist::WHEELCHAIR_USER;
-          break;
         case perception_msgs::msg::ObjectClassification::MICRO:
           cpm_class.object_class.choice = etsi_its_cpm_ts_msgs::msg::ObjectClass::CHOICE_VRU_SUB_CLASS;
           cpm_class.object_class.vru_sub_class.choice =
               etsi_its_cpm_ts_msgs::msg::VruProfileAndSubprofile::CHOICE_BICYCLIST_AND_LIGHT_VRU_VEHICLE;
           cpm_class.object_class.vru_sub_class.bicyclist_and_light_vru_vehicle.value =
-              etsi_its_cpm_ts_msgs::msg::VruSubProfileBicyclist::E_SCOOTER;
+              etsi_its_cpm_ts_msgs::msg::VruSubProfileBicyclist::UNAVAILABLE;
           break;
         default:
           RCLCPP_WARN_STREAM(rclcpp::get_logger("ad2etsi_converter_node"),
