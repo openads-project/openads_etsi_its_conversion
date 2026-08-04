@@ -88,6 +88,8 @@ class ConverterNode : public rclcpp_lifecycle::LifecycleNode {
   uint8_t object_list_utm_zone_ = 32;
   bool object_list_is_northp_ = true;
   int object_list_station_id_ = -1;  // will be set to a random value if not set via parameter
+  uint8_t object_list_station_type_ = 1;  // will be set via parameter, defaults to 1 (vehicle)
+  std::string object_list_ref_pose_frame_id_ = ""; // empty string defaults to the object-list's frame_id
   std::string object_list_target_frame_id_ =
       "utm_" + std::to_string(object_list_utm_zone_) + (object_list_is_northp_ ? "N" : "S");
 };

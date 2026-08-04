@@ -4,6 +4,9 @@
 #include <etsi_its_msgs_utils/cpm_ts_access.hpp>
 #include <perception_msgs_utils/object_access.hpp>
 
+#include <tf2/LinearMath/Quaternion.hpp>
+#include <tf2/utils.hpp>
+
 /**
  * @brief Namespace for ad2etsi conversion functions
  *
@@ -659,28 +662,17 @@ void cpm2objectlist(const etsi_its_cpm_ts_msgs::msg::CollectivePerceptionMessage
 
 void objectlist2cpm(const perception_msgs::msg::ObjectList &object_list_raw,
                     etsi_its_cpm_ts_msgs::msg::CollectivePerceptionMessage &collective_perception_message,
-                    tf2_ros::Buffer &tf_buffer_, int zone, bool is_northp, uint32_t station_id) {
+                    tf2_ros::Buffer &tf_buffer_, uint8_t station_type, uint32_t station_id,
+                    std::string reference_pose_frame_id, int zone, bool is_northp) {
   // set header
   etsi_its_cpm_ts_msgs::access::setItsPduHeader(collective_perception_message, station_id, 2);
 
-  // set reference position
-  geometry_msgs::msg::TransformStamped tf;
-  const perception_msgs::msg::ObjectList *object_list = &object_list_raw;
-  std::unique_ptr<perception_msgs::msg::ObjectList> object_list_uptr;
-
-  geometry_msgs::msg::PointStamped reference_position;  // init reference position with zeros
-  reference_position.header.frame_id = object_list_raw.header.frame_id;
-
   const std::string utm_frame = "utm_" + std::to_string(zone) + (is_northp ? "N" : "S");
 
+  perception_msgs::msg::ObjectList object_list = object_list_raw;
   if (utm_frame != object_list_raw.header.frame_id) {
-    try {  // Map to UTM for the entire object_list data
-      tf = tf_buffer_.lookupTransform(utm_frame, object_list_raw.header.frame_id, object_list_raw.header.stamp,
-                                      rclcpp::Duration::from_seconds(1.0));
-      object_list_uptr = std::make_unique<perception_msgs::msg::ObjectList>();
-      tf2::doTransform(object_list_raw, *object_list_uptr, tf);
-      tf2::doTransform(reference_position, reference_position, tf);
-      object_list = object_list_uptr.get();
+    try {  // Transform to UTM for the entire object_list data
+      object_list = tf_buffer_.transform(object_list_raw, utm_frame, tf2::durationFromSec(0.1));
     } catch (const tf2::TransformException &ex) {
       RCLCPP_ERROR_STREAM(rclcpp::get_logger("ad2etsi_converter_node"), "O->C: Could not transform "
                                                                             << object_list_raw.header.frame_id << " to "
@@ -689,7 +681,53 @@ void objectlist2cpm(const perception_msgs::msg::ObjectList &object_list_raw,
     }
   }
 
-  etsi_its_cpm_ts_msgs::access::setFromUTMPosition(collective_perception_message, reference_position, zone, is_northp);
+  // initialize reference pose; per default position is at origin of the frame, orientation is identity quaternion
+  geometry_msgs::msg::PoseStamped reference_pose;
+  if (!reference_pose_frame_id.empty()) {
+    reference_pose.header.frame_id = reference_pose_frame_id;
+  } else {
+    reference_pose.header.frame_id = object_list_raw.header.frame_id;
+  }
+
+  try {  // Transform reference pose to UTM
+    reference_pose = tf_buffer_.transform(reference_pose, utm_frame, tf2::durationFromSec(0.1));
+  } catch (const tf2::TransformException &ex) {
+    RCLCPP_ERROR_STREAM(rclcpp::get_logger("ad2etsi_converter_node"), "O->C: Could not transform "
+                                                                          << reference_pose.header.frame_id << " to "
+                                                                          << utm_frame << ": " << ex.what());
+    throw(ex);
+  }
+  
+  // Derive latitude and longitude from UTM coordinates
+  double latitude, longitude, grid_convergence, scale;
+  try {
+    GeographicLib::UTMUPS::Reverse(zone, is_northp,
+                                    reference_pose.pose.position.x, reference_pose.pose.position.y,
+                                    latitude, longitude, grid_convergence, scale);
+  } catch (GeographicLib::GeographicErr& e) {
+    throw std::invalid_argument(e.what());
+  }
+  etsi_its_cpm_ts_msgs::access::setReferencePosition(collective_perception_message, latitude, longitude);
+
+  etsi_its_cpm_ts_msgs::msg::WrappedCpmContainer container;
+  if (station_type == etsi_its_cpm_ts_msgs::msg::WrappedCpmContainer::CHOICE_CONTAINER_DATA_ORIGINATING_VEHICLE_CONTAINER) {
+    container.container_id.value = etsi_its_cpm_ts_msgs::msg::WrappedCpmContainer::CHOICE_CONTAINER_DATA_ORIGINATING_VEHICLE_CONTAINER;
+    // Derive orientation angle
+    const tf2::Quaternion quaternion(reference_pose.pose.orientation.x, reference_pose.pose.orientation.y, reference_pose.pose.orientation.z, reference_pose.pose.orientation.w);
+    const double yaw_deg = tf2::getYaw(quaternion) * 180.0 / M_PI;
+    double orientation_deg = std::fmod(90.0 - yaw_deg + grid_convergence, 360.0);
+    if (orientation_deg < 0.0) orientation_deg += 360.0;
+    auto& vehicle = container.container_data_originating_vehicle_container;
+    vehicle.orientation_angle.value.value = static_cast<uint16_t>(std::lround(orientation_deg * 10.0)) %
+                                            etsi_its_cpm_ts_msgs::msg::Wgs84AngleValue::DO_NOT_USE;
+    vehicle.orientation_angle.confidence.value = etsi_its_cpm_ts_msgs::msg::Wgs84AngleConfidence::UNAVAILABLE;
+  } else if (station_type == etsi_its_cpm_ts_msgs::msg::WrappedCpmContainer::CHOICE_CONTAINER_DATA_ORIGINATING_RSU_CONTAINER) {
+    container.container_id.value = etsi_its_cpm_ts_msgs::msg::WrappedCpmContainer::CHOICE_CONTAINER_DATA_ORIGINATING_RSU_CONTAINER;
+    // mapReference is optional and left absent: this generator has no MAP cross-reference to provide
+  } else {
+    throw std::invalid_argument("Invalid station type for CPM container: " + std::to_string(station_type));
+  }
+  etsi_its_cpm_ts_msgs::access::addContainerToCPM(collective_perception_message, container);
 
   RCLCPP_DEBUG_STREAM(rclcpp::get_logger("ad2etsi_converter_node"),
                       "O->C: DG lat: " << etsi_its_cpm_ts_msgs::access::getLatitude(collective_perception_message));
@@ -699,37 +737,37 @@ void objectlist2cpm(const perception_msgs::msg::ObjectList &object_list_raw,
                       "O->C: DG alt: " << etsi_its_cpm_ts_msgs::access::getAltitude(collective_perception_message));
 
   // Set reference time
-  const uint64_t unix_nanosecs = rclcpp::Time(object_list->header.stamp).nanoseconds();
+  const uint64_t unix_nanosecs = rclcpp::Time(object_list.header.stamp).nanoseconds();
   RCLCPP_DEBUG_STREAM(rclcpp::get_logger("ad2etsi_converter_node"),
                       "O->C: Unix Secs: " << (unix_nanosecs / 1000000000ul) << "." << std::setfill('0') << std::setw(9)
                                           << (unix_nanosecs % 1000000000ul));
 
   etsi_its_cpm_ts_msgs::access::setReferenceTime(
       collective_perception_message, unix_nanosecs,
-      etsi_its_msgs::getLeapSecondInsertionsSince2004(static_cast<uint64_t>(object_list->header.stamp.sec)));
+      etsi_its_msgs::getLeapSecondInsertionsSince2004(static_cast<uint64_t>(object_list.header.stamp.sec)));
   RCLCPP_DEBUG_STREAM(
       rclcpp::get_logger("ad2etsi_converter_node"),
       "O->C: Reference Time: " << etsi_its_cpm_ts_msgs::access::getReferenceTimeValue(collective_perception_message));
 
   etsi_its_cpm_ts_msgs::msg::WrappedCpmContainer percieved_object_container;
-  etsi_its_cpm_ts_msgs::access::initPerceivedObjectContainer(percieved_object_container, object_list->objects.size());
+  etsi_its_cpm_ts_msgs::access::initPerceivedObjectContainer(percieved_object_container, object_list.objects.size());
 
-  for (auto i = 0ul; i < object_list->objects.size(); ++i) {
+  for (auto i = 0ul; i < object_list.objects.size(); ++i) {
     etsi_its_cpm_ts_msgs::msg::PerceivedObject percieved_object;
 
     // init perceived object with mandatory fields (position and delta time)
 
     geometry_msgs::msg::PointStamped utm_position;
-    utm_position.header.frame_id = object_list->header.frame_id;
-    utm_position.point = perception_msgs::object_access::getPosition(object_list->objects[i].state);
+    utm_position.header.frame_id = object_list.header.frame_id;
+    utm_position.point = perception_msgs::object_access::getPosition(object_list.objects[i].state);
     etsi_its_cpm_ts_msgs::access::initPerceivedObjectWithUTMPosition(collective_perception_message, percieved_object,
                                                                      utm_position, 0);
     double var_x = perception_msgs::object_access::getContinuousStateCovarianceAt(
-        object_list->objects[i].state, perception_msgs::msg::ISCACTR::X, perception_msgs::msg::ISCACTR::X);
+        object_list.objects[i].state, perception_msgs::msg::ISCACTR::X, perception_msgs::msg::ISCACTR::X);
     double var_y = perception_msgs::object_access::getContinuousStateCovarianceAt(
-        object_list->objects[i].state, perception_msgs::msg::ISCACTR::Y, perception_msgs::msg::ISCACTR::Y);
+        object_list.objects[i].state, perception_msgs::msg::ISCACTR::Y, perception_msgs::msg::ISCACTR::Y);
     double var_z = perception_msgs::object_access::getContinuousStateCovarianceAt(
-        object_list->objects[i].state, perception_msgs::msg::ISCACTR::Z, perception_msgs::msg::ISCACTR::Z);
+        object_list.objects[i].state, perception_msgs::msg::ISCACTR::Z, perception_msgs::msg::ISCACTR::Z);
     if (var_x < 0)
       var_x = std::numeric_limits<double>::infinity();  // If the covariance is negative, set it to infinity
     if (var_y < 0)
@@ -741,19 +779,19 @@ void objectlist2cpm(const perception_msgs::msg::ObjectList &object_list_raw,
                                                                   std::sqrt(var_z));
 
     // set id of object
-    etsi_its_cpm_ts_msgs::access::setIdOfPerceivedObject(percieved_object, object_list->objects[i].id);
+    etsi_its_cpm_ts_msgs::access::setIdOfPerceivedObject(percieved_object, object_list.objects[i].id);
 
     // set yaw of object
-    double yaw = perception_msgs::object_access::getYaw(object_list->objects[i].state);
+    double yaw = perception_msgs::object_access::getYaw(object_list.objects[i].state);
     double var_yaw = perception_msgs::object_access::getContinuousStateCovarianceAt(
-        object_list->objects[i].state, perception_msgs::msg::ISCACTR::YAW, perception_msgs::msg::ISCACTR::YAW);
+        object_list.objects[i].state, perception_msgs::msg::ISCACTR::YAW, perception_msgs::msg::ISCACTR::YAW);
     if (var_yaw < 0)
       var_yaw = std::numeric_limits<double>::infinity();  // If the covariance is negative, set it to infinity
     etsi_its_cpm_ts_msgs::access::setYawOfPerceivedObject(percieved_object, yaw, std::sqrt(var_yaw));
 
     // set velocity of object
-    auto velocity = perception_msgs::object_access::getVelocityXYZ(object_list->objects[i].state);
-    auto cov_velocity = perception_msgs::object_access::getVelocityXYZWithCovariance(object_list->objects[i].state);
+    auto velocity = perception_msgs::object_access::getVelocityXYZ(object_list.objects[i].state);
+    auto cov_velocity = perception_msgs::object_access::getVelocityXYZWithCovariance(object_list.objects[i].state);
     double var_vel_x = cov_velocity.covariance[0];
     double var_vel_y = cov_velocity.covariance[7];
     if (var_vel_x < 0)
@@ -764,9 +802,9 @@ void objectlist2cpm(const perception_msgs::msg::ObjectList &object_list_raw,
                                                                std::sqrt(var_vel_y), 0);
 
     // set acceleration of object
-    auto acceleration = perception_msgs::object_access::getAccelerationXYZ(object_list->objects[i].state);
+    auto acceleration = perception_msgs::object_access::getAccelerationXYZ(object_list.objects[i].state);
     auto cov_acceleration =
-        perception_msgs::object_access::getAccelerationXYZWithCovariance(object_list->objects[i].state);
+        perception_msgs::object_access::getAccelerationXYZWithCovariance(object_list.objects[i].state);
     double var_acc_x = cov_acceleration.covariance[0];
     double var_acc_y = cov_acceleration.covariance[7];
     if (var_acc_x < 0)
@@ -777,9 +815,9 @@ void objectlist2cpm(const perception_msgs::msg::ObjectList &object_list_raw,
                                                                    std::sqrt(var_acc_y), 0);
 
     // set yaw rate of object
-    double yaw_rate = perception_msgs::object_access::getYawRate(object_list->objects[i].state);
+    double yaw_rate = perception_msgs::object_access::getYawRate(object_list.objects[i].state);
     double var_yaw_rate = perception_msgs::object_access::getContinuousStateCovarianceAt(
-        object_list->objects[i].state, perception_msgs::msg::ISCACTR::YAW_RATE,
+        object_list.objects[i].state, perception_msgs::msg::ISCACTR::YAW_RATE,
         perception_msgs::msg::ISCACTR::YAW_RATE);
     if (var_yaw_rate < 0)
       var_yaw_rate = std::numeric_limits<double>::infinity();  // If the covariance is negative, set it to infinity
@@ -787,15 +825,15 @@ void objectlist2cpm(const perception_msgs::msg::ObjectList &object_list_raw,
 
     // set dimensions of object
     geometry_msgs::msg::Vector3 dimensions;
-    dimensions.x = perception_msgs::object_access::getLength(object_list->objects[i].state);
-    dimensions.y = perception_msgs::object_access::getWidth(object_list->objects[i].state);
-    dimensions.z = perception_msgs::object_access::getHeight(object_list->objects[i].state);
+    dimensions.x = perception_msgs::object_access::getLength(object_list.objects[i].state);
+    dimensions.y = perception_msgs::object_access::getWidth(object_list.objects[i].state);
+    dimensions.z = perception_msgs::object_access::getHeight(object_list.objects[i].state);
     double var_length = perception_msgs::object_access::getContinuousStateCovarianceAt(
-        object_list->objects[i].state, perception_msgs::msg::ISCACTR::LENGTH, perception_msgs::msg::ISCACTR::LENGTH);
+        object_list.objects[i].state, perception_msgs::msg::ISCACTR::LENGTH, perception_msgs::msg::ISCACTR::LENGTH);
     double var_width = perception_msgs::object_access::getContinuousStateCovarianceAt(
-        object_list->objects[i].state, perception_msgs::msg::ISCACTR::WIDTH, perception_msgs::msg::ISCACTR::WIDTH);
+        object_list.objects[i].state, perception_msgs::msg::ISCACTR::WIDTH, perception_msgs::msg::ISCACTR::WIDTH);
     double var_height = perception_msgs::object_access::getContinuousStateCovarianceAt(
-        object_list->objects[i].state, perception_msgs::msg::ISCACTR::HEIGHT, perception_msgs::msg::ISCACTR::HEIGHT);
+        object_list.objects[i].state, perception_msgs::msg::ISCACTR::HEIGHT, perception_msgs::msg::ISCACTR::HEIGHT);
     if (var_length < 0)
       var_length = std::numeric_limits<double>::infinity();  // If the covariance is negative, set it to infinity
     if (var_width < 0)
@@ -806,10 +844,10 @@ void objectlist2cpm(const perception_msgs::msg::ObjectList &object_list_raw,
                                                                  std::sqrt(var_width), std::sqrt(var_height));
 
     // set class of object
-    auto classes_copy = object_list->objects[i].state.classifications;
+    auto classes_copy = object_list.objects[i].state.classifications;
     if (classes_copy.empty()) {
       RCLCPP_INFO_STREAM(rclcpp::get_logger("ad2etsi_converter_node"),
-                         "O->C: Object with id " << object_list->objects[i].id << " has no classification.");
+                         "O->C: Object with id " << object_list.objects[i].id << " has no classification.");
     }
     std::sort(
         classes_copy.begin(), classes_copy.end(),
@@ -901,7 +939,7 @@ void objectlist2cpm(const perception_msgs::msg::ObjectList &object_list_raw,
           break;
         default:
           RCLCPP_WARN_STREAM(rclcpp::get_logger("ad2etsi_converter_node"),
-                             "O->C: Object with id " << object_list->objects[i].id
+                             "O->C: Object with id " << object_list.objects[i].id
                                                      << " has unknown classification type: " << class_with_prob.type);
           cpm_class.object_class.choice = etsi_its_cpm_ts_msgs::msg::ObjectClass::CHOICE_VEHICLE_SUB_CLASS;
           cpm_class.object_class.vehicle_sub_class.value = etsi_its_cpm_ts_msgs::msg::TrafficParticipantType::UNKNOWN;
