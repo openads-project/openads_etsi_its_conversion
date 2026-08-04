@@ -629,7 +629,6 @@ void cpm2objectlist(const etsi_its_cpm_ts_msgs::msg::CollectivePerceptionMessage
             }
             break;
           case etsi_its_cpm_ts_msgs::msg::ObjectClass::CHOICE_OTHER_SUB_CLASS:
-            // ROAD_OBSTACLE is deprecated without a suggested replacement; UNKNOWN is the closest fit.
             pi_class.type = perception_msgs::msg::ObjectClassification::UNKNOWN;
             break;
           default:
