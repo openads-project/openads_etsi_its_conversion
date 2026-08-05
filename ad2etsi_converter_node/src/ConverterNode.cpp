@@ -282,7 +282,7 @@ rclcpp_lifecycle::node_interfaces::LifecycleNodeInterface::CallbackReturn Conver
   declareAndLoadParameter("object_list.station_type", object_list_station_type_,
                           "StationType of the instance publishing the ObjectList (uint8); 1 (vehicle), 2 (RSU); Defaults to 1.");
   declareAndLoadParameter("object_list.ref_pose_frame_id", object_list_ref_pose_frame_id_,
-                          "Reference frame for the pose of objects in the ObjectList. Defaults to 'base_link'.");
+                          "Reference frame for the pose of objects in the ObjectList. Empty string defaults to the object-list's frame_id.");
   declareAndLoadParameter("object_list.target_frame_id", object_list_target_frame_id_,
                           "Target frame for conversion from CPM to ObjectList. Defaults to 'utm_32N'.");
   setup();

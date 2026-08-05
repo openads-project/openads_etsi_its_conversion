@@ -688,6 +688,7 @@ void objectlist2cpm(const perception_msgs::msg::ObjectList &object_list_raw,
   } else {
     reference_pose.header.frame_id = object_list_raw.header.frame_id;
   }
+  reference_pose.header.stamp = object_list_raw.header.stamp;
 
   try {  // Transform reference pose to UTM
     reference_pose = tf_buffer_.transform(reference_pose, utm_frame, tf2::durationFromSec(0.1));
