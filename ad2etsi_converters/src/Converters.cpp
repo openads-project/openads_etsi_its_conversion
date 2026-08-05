@@ -1,5 +1,7 @@
 #include <ad2etsi_converters/Converters.hpp>
 
+#include <cmath>
+
 #include <etsi_its_msgs_utils/cam_access.hpp>
 #include <etsi_its_msgs_utils/cpm_ts_access.hpp>
 #include <perception_msgs_utils/object_access.hpp>
@@ -769,11 +771,11 @@ void objectlist2cpm(const perception_msgs::msg::ObjectList &object_list_raw,
         object_list.objects[i].state, perception_msgs::msg::ISCACTR::Y, perception_msgs::msg::ISCACTR::Y);
     double var_z = perception_msgs::object_access::getContinuousStateCovarianceAt(
         object_list.objects[i].state, perception_msgs::msg::ISCACTR::Z, perception_msgs::msg::ISCACTR::Z);
-    if (var_x < 0)
+    if (!std::isfinite(var_x) || var_x < 0)
       var_x = std::numeric_limits<double>::infinity();  // If the covariance is negative, set it to infinity
-    if (var_y < 0)
+    if (!std::isfinite(var_y) || var_y < 0)
       var_y = std::numeric_limits<double>::infinity();  // If the covariance is negative, set it to infinity
-    if (var_z < 0)
+    if (!std::isfinite(var_z) || var_z < 0)
       var_z = std::numeric_limits<double>::infinity();  // If the covariance is negative, set it to infinity
     etsi_its_cpm_ts_msgs::access::setUTMPositionOfPerceivedObject(collective_perception_message, percieved_object,
                                                                   utm_position, std::sqrt(var_x), std::sqrt(var_y),
@@ -786,7 +788,7 @@ void objectlist2cpm(const perception_msgs::msg::ObjectList &object_list_raw,
     double yaw = perception_msgs::object_access::getYaw(object_list.objects[i].state);
     double var_yaw = perception_msgs::object_access::getContinuousStateCovarianceAt(
         object_list.objects[i].state, perception_msgs::msg::ISCACTR::YAW, perception_msgs::msg::ISCACTR::YAW);
-    if (var_yaw < 0)
+    if (!std::isfinite(var_yaw) || var_yaw < 0)
       var_yaw = std::numeric_limits<double>::infinity();  // If the covariance is negative, set it to infinity
     etsi_its_cpm_ts_msgs::access::setYawOfPerceivedObject(percieved_object, yaw, std::sqrt(var_yaw));
 
@@ -795,9 +797,9 @@ void objectlist2cpm(const perception_msgs::msg::ObjectList &object_list_raw,
     auto cov_velocity = perception_msgs::object_access::getVelocityXYZWithCovariance(object_list.objects[i].state);
     double var_vel_x = cov_velocity.covariance[0];
     double var_vel_y = cov_velocity.covariance[7];
-    if (var_vel_x < 0)
+    if (!std::isfinite(var_vel_x) || var_vel_x < 0)
       var_vel_x = std::numeric_limits<double>::infinity();  // If the covariance is negative, set it to infinity
-    if (var_vel_y < 0)
+    if (!std::isfinite(var_vel_y) || var_vel_y < 0)
       var_vel_y = std::numeric_limits<double>::infinity();  // If the covariance is negative, set it to infinity
     etsi_its_cpm_ts_msgs::access::setVelocityOfPerceivedObject(percieved_object, velocity, std::sqrt(var_vel_x),
                                                                std::sqrt(var_vel_y), 0);
@@ -808,9 +810,9 @@ void objectlist2cpm(const perception_msgs::msg::ObjectList &object_list_raw,
         perception_msgs::object_access::getAccelerationXYZWithCovariance(object_list.objects[i].state);
     double var_acc_x = cov_acceleration.covariance[0];
     double var_acc_y = cov_acceleration.covariance[7];
-    if (var_acc_x < 0)
+    if (!std::isfinite(var_acc_x) || var_acc_x < 0)
       var_acc_x = std::numeric_limits<double>::infinity();  // If the covariance is negative, set it to infinity
-    if (var_acc_y < 0)
+    if (!std::isfinite(var_acc_y) || var_acc_y < 0)
       var_acc_y = std::numeric_limits<double>::infinity();  // If the covariance is negative, set it to infinity
     etsi_its_cpm_ts_msgs::access::setAccelerationOfPerceivedObject(percieved_object, acceleration, std::sqrt(var_acc_x),
                                                                    std::sqrt(var_acc_y), 0);
@@ -820,7 +822,7 @@ void objectlist2cpm(const perception_msgs::msg::ObjectList &object_list_raw,
     double var_yaw_rate = perception_msgs::object_access::getContinuousStateCovarianceAt(
         object_list.objects[i].state, perception_msgs::msg::ISCACTR::YAW_RATE,
         perception_msgs::msg::ISCACTR::YAW_RATE);
-    if (var_yaw_rate < 0)
+    if (!std::isfinite(var_yaw_rate) || var_yaw_rate < 0)
       var_yaw_rate = std::numeric_limits<double>::infinity();  // If the covariance is negative, set it to infinity
     etsi_its_cpm_ts_msgs::access::setYawRateOfPerceivedObject(percieved_object, yaw_rate, std::sqrt(var_yaw_rate));
 
@@ -835,11 +837,11 @@ void objectlist2cpm(const perception_msgs::msg::ObjectList &object_list_raw,
         object_list.objects[i].state, perception_msgs::msg::ISCACTR::WIDTH, perception_msgs::msg::ISCACTR::WIDTH);
     double var_height = perception_msgs::object_access::getContinuousStateCovarianceAt(
         object_list.objects[i].state, perception_msgs::msg::ISCACTR::HEIGHT, perception_msgs::msg::ISCACTR::HEIGHT);
-    if (var_length < 0)
+    if (!std::isfinite(var_length) || var_length < 0)
       var_length = std::numeric_limits<double>::infinity();  // If the covariance is negative, set it to infinity
-    if (var_width < 0)
+    if (!std::isfinite(var_width) || var_width < 0)
       var_width = std::numeric_limits<double>::infinity();  // If the covariance is negative, set it to infinity
-    if (var_height < 0)
+    if (!std::isfinite(var_height) || var_height < 0)
       var_height = std::numeric_limits<double>::infinity();  // If the covariance is negative, set it to infinity
     etsi_its_cpm_ts_msgs::access::setDimensionsOfPerceivedObject(percieved_object, dimensions, std::sqrt(var_length),
                                                                  std::sqrt(var_width), std::sqrt(var_height));
