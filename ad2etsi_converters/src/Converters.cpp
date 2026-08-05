@@ -700,7 +700,6 @@ void objectlist2cpm(const perception_msgs::msg::ObjectList &object_list_raw,
                                                                           << utm_frame << ": " << ex.what());
     throw(ex);
   }
-  
   // Derive latitude and longitude from UTM coordinates
   double latitude, longitude, grid_convergence, scale;
   try {
