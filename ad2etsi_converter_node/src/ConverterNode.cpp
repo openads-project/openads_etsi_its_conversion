@@ -228,9 +228,9 @@ void ConverterNode::objectListCallback(perception_msgs::msg::ObjectList::ConstSh
   etsi_its_cpm_ts_msgs::msg::CollectivePerceptionMessage::UniquePtr collective_perception_message =
       std::make_unique<etsi_its_cpm_ts_msgs::msg::CollectivePerceptionMessage>();
   try {
-    ad2etsi::objectlist2cpm(*msg, *collective_perception_message, *tf_buffer_.get(),
-                            object_list_station_type_, object_list_station_id_,
-                            object_list_ref_pose_frame_id_, object_list_utm_zone_, object_list_is_northp_);
+    ad2etsi::objectlist2cpm(*msg, *collective_perception_message, *tf_buffer_.get(), object_list_station_type_,
+                            object_list_station_id_, object_list_ref_pose_frame_id_, object_list_utm_zone_,
+                            object_list_is_northp_);
     cpm_publisher_->publish(std::move(collective_perception_message));
   } catch (const std::exception& e) {
     RCLCPP_ERROR(this->get_logger(), "Error converting ObjectList to CPM: %s", e.what());
@@ -279,10 +279,12 @@ rclcpp_lifecycle::node_interfaces::LifecycleNodeInterface::CallbackReturn Conver
                           "Is ObjectList in northern hemisphere? Required for conversion from ObjectList to CPM");
   declareAndLoadParameter("object_list.station_id", object_list_station_id_,
                           "StationId of the instance publishing the ObjectList (uint32). Defaults to a random number.");
-  declareAndLoadParameter("object_list.station_type", object_list_station_type_,
-                          "StationType of the instance publishing the ObjectList (uint8); 1 (vehicle), 2 (RSU); Defaults to 1.");
+  declareAndLoadParameter(
+      "object_list.station_type", object_list_station_type_,
+      "StationType of the instance publishing the ObjectList (uint8); 1 (vehicle), 2 (RSU); Defaults to 1.");
   declareAndLoadParameter("object_list.ref_pose_frame_id", object_list_ref_pose_frame_id_,
-                          "Reference frame for the pose of objects in the ObjectList. Empty string defaults to the object-list's frame_id.");
+                          "Reference frame for the pose of objects in the ObjectList. Empty string defaults to the "
+                          "object-list's frame_id.");
   declareAndLoadParameter("object_list.target_frame_id", object_list_target_frame_id_,
                           "Target frame for conversion from CPM to ObjectList. Defaults to 'utm_32N'.");
   setup();

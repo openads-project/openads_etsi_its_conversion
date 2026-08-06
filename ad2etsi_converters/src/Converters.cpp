@@ -16,7 +16,7 @@
 
 namespace ad2etsi {
 
-void cam2egodata(const etsi_its_cam_msgs::msg::CAM &cam, perception_msgs::msg::EgoData &ego_data,
+void cam2egodata(const etsi_its_cam_msgs::msg::CAM& cam, perception_msgs::msg::EgoData& ego_data,
                  uint64_t now_in_seconds) {
   // Set Header
   etsi_its_cam_msgs::msg::GenerationDeltaTime generation_delta_time =
@@ -26,7 +26,7 @@ void cam2egodata(const etsi_its_cam_msgs::msg::CAM &cam, perception_msgs::msg::E
     etsi_its_cam_msgs::access::setTimestampITS(
         t_its_estimate, now_in_seconds * 1000000000ul,
         etsi_its_msgs::getLeapSecondInsertionsSince2004(now_in_seconds));  //TODO: estimated t_its hardcoded as 0.01
-  } catch (const std::invalid_argument &e) {
+  } catch (const std::invalid_argument& e) {
     RCLCPP_WARN_STREAM(rclcpp::get_logger("ad2etsi_converter_node"),
                        "C->E: Timestamp was invalid. Maybe clock has just been reset to 0?\n"
                            << e.what());
@@ -66,7 +66,7 @@ void cam2egodata(const etsi_its_cam_msgs::msg::CAM &cam, perception_msgs::msg::E
   uint8_t classification = etsi_its_cam_msgs::access::getStationType(cam);
   try {
     classification = cam2egodataType.at(classification);
-  } catch (const std::out_of_range &e) {
+  } catch (const std::out_of_range& e) {
     RCLCPP_WARN_STREAM(
         rclcpp::get_logger("ad2etsi_converter_node"),
         "Received CAM message with type " << classification << " that cannot be converted. Using UNKNOWN.");
@@ -198,7 +198,7 @@ void cam2egodata(const etsi_its_cam_msgs::msg::CAM &cam, perception_msgs::msg::E
     RCLCPP_DEBUG_STREAM(rclcpp::get_logger("ad2etsi_converter_node"),
                         "C->E: Lateral Acc ego_data: " << perception_msgs::object_access::getAccLat(ego_data));
     RCLCPP_DEBUG(rclcpp::get_logger("ad2etsi_converter_node"), "C->E: Lat Acc done");
-  } catch (std::invalid_argument &e) {
+  } catch (std::invalid_argument& e) {
     RCLCPP_WARN_STREAM(rclcpp::get_logger("ad2etsi_converter_node"),
                        "C->E: Lateral Acceleration cannot be set: " << e.what());
   }
@@ -216,8 +216,8 @@ void cam2egodata(const etsi_its_cam_msgs::msg::CAM &cam, perception_msgs::msg::E
   // Set the other variables -> see basic, high and low frequency containers in the CAM message
 }
 
-void cam2egodata(const etsi_its_cam_msgs::msg::CAM &cam, perception_msgs::msg::EgoData &ego_data,
-                 uint64_t now_in_seconds, tf2_ros::Buffer &tf_buffer_, const std::string &target_frame) {
+void cam2egodata(const etsi_its_cam_msgs::msg::CAM& cam, perception_msgs::msg::EgoData& ego_data,
+                 uint64_t now_in_seconds, tf2_ros::Buffer& tf_buffer_, const std::string& target_frame) {
   cam2egodata(cam, ego_data, now_in_seconds);
 
   if (target_frame == ego_data.header.frame_id) {
@@ -229,7 +229,7 @@ void cam2egodata(const etsi_its_cam_msgs::msg::CAM &cam, perception_msgs::msg::E
     tf = tf_buffer_.lookupTransform(target_frame, ego_data.header.frame_id, ego_data.header.stamp,
                                     rclcpp::Duration::from_seconds(1.0));
     tf2::doTransform(ego_data, tf_ego_data, tf);
-  } catch (const tf2::TransformException &ex) {
+  } catch (const tf2::TransformException& ex) {
     RCLCPP_ERROR_STREAM(rclcpp::get_logger("ad2etsi_converter_node"), "C->E: Could not transform "
                                                                           << ego_data.header.frame_id << " to "
                                                                           << target_frame << ": " << ex.what());
@@ -239,11 +239,11 @@ void cam2egodata(const etsi_its_cam_msgs::msg::CAM &cam, perception_msgs::msg::E
   ego_data = std::move(tf_ego_data);
 }
 
-void egodata2cam(const perception_msgs::msg::EgoData &ego_data_raw, etsi_its_cam_msgs::msg::CAM &cam,
-                 tf2_ros::Buffer &tf_buffer_, int zone, bool is_northp) {
+void egodata2cam(const perception_msgs::msg::EgoData& ego_data_raw, etsi_its_cam_msgs::msg::CAM& cam,
+                 tf2_ros::Buffer& tf_buffer_, int zone, bool is_northp) {
   geometry_msgs::msg::TransformStamped tf;
   // Pointer that either points to the provided ego_data_raw, if that is already in the correct frame, or to the transformed one.
-  const perception_msgs::msg::EgoData *ego_data = &ego_data_raw;
+  const perception_msgs::msg::EgoData* ego_data = &ego_data_raw;
   // The transformed version will optionally be managed by this unique pointer.
   std::unique_ptr<perception_msgs::msg::EgoData> ego_data_uptr;
 
@@ -256,7 +256,7 @@ void egodata2cam(const perception_msgs::msg::EgoData &ego_data_raw, etsi_its_cam
       ego_data_uptr = std::make_unique<perception_msgs::msg::EgoData>();
       tf2::doTransform(ego_data_raw, *ego_data_uptr, tf);
       ego_data = ego_data_uptr.get();
-    } catch (const tf2::TransformException &ex) {
+    } catch (const tf2::TransformException& ex) {
       RCLCPP_ERROR_STREAM(rclcpp::get_logger("ad2etsi_converter_node"), "E->C: Could not transform "
                                                                             << ego_data_raw.header.frame_id << " to "
                                                                             << utm_frame << ": " << ex.what());
@@ -264,7 +264,7 @@ void egodata2cam(const perception_msgs::msg::EgoData &ego_data_raw, etsi_its_cam
     }
   }
 
-  const perception_msgs::msg::ObjectState &state = ego_data->state;
+  const perception_msgs::msg::ObjectState& state = ego_data->state;
 
   // Set ITS PDU Header
   const uint64_t station_id = ego_data->vehicle_id;
@@ -287,7 +287,7 @@ void egodata2cam(const perception_msgs::msg::EgoData &ego_data_raw, etsi_its_cam
   uint8_t station_type = perception_msgs::object_access::getClassWithHighestProbability(state).type;
   try {
     station_type = egodata2camType.at(station_type);
-  } catch (const std::out_of_range &e) {
+  } catch (const std::out_of_range& e) {
     RCLCPP_WARN_STREAM(
         rclcpp::get_logger("ad2etsi_converter_node"),
         "Received EgoData message with type " << station_type << " that cannot be converted. Using UNKNOWN.");
@@ -437,7 +437,7 @@ void egodata2cam(const perception_msgs::msg::EgoData &ego_data_raw, etsi_its_cam
     std::vector<bool> exterior_lights = {false, false, false, false,
                                          false, false, false, false};  //TODO: Get from ego_data
     etsi_its_cam_msgs::access::setExteriorLights(cam, exterior_lights);
-  } catch (const std::invalid_argument &e) {
+  } catch (const std::invalid_argument& e) {
     RCLCPP_WARN_STREAM(rclcpp::get_logger("ad2etsi_converter_node"),
                        "E->C: Exterior Lights cannot be set: " << e.what());
     // Dont throw this error as it is not fatal
@@ -484,8 +484,8 @@ void egodata2cam(const perception_msgs::msg::EgoData &ego_data_raw, etsi_its_cam
   // Special Container -> first of all: vehicle role? TODO
 }
 
-void cpm2objectlist(const etsi_its_cpm_ts_msgs::msg::CollectivePerceptionMessage &cpm,
-                    perception_msgs::msg::ObjectList &object_list) {
+void cpm2objectlist(const etsi_its_cpm_ts_msgs::msg::CollectivePerceptionMessage& cpm,
+                    perception_msgs::msg::ObjectList& object_list) {
   // get timestamp
   uint64_t unix_nanoseconds = etsi_its_cpm_ts_msgs::access::getUnixNanosecondsFromReferenceTime(
       etsi_its_cpm_ts_msgs::access::getReferenceTime(cpm));
@@ -507,7 +507,7 @@ void cpm2objectlist(const etsi_its_cpm_ts_msgs::msg::CollectivePerceptionMessage
 
   // loop through all perceived objects
   for (int i = 0; i < number_of_perceived_objects; i++) {
-    perception_msgs::msg::Object &obj = object_list.objects.emplace_back();
+    perception_msgs::msg::Object& obj = object_list.objects.emplace_back();
     etsi_its_cpm_ts_msgs::msg::PerceivedObject cpm_obj = etsi_its_cpm_ts_msgs::access::getPerceivedObject(container, i);
     perception_msgs::object_access::initializeState(obj, perception_msgs::ISCACTR::MODEL_ID);
     obj.id = etsi_its_cpm_ts_msgs::access::getIdOfPerceivedObject(cpm_obj);
@@ -570,8 +570,8 @@ void cpm2objectlist(const etsi_its_cpm_ts_msgs::msg::CollectivePerceptionMessage
                                                                    height_std * height_std);
     // Classification
     if (cpm_obj.classification_is_present) {
-      for (const auto &classification : cpm_obj.classification.array) {
-        auto &pi_class = obj.state.classifications.emplace_back();
+      for (const auto& classification : cpm_obj.classification.array) {
+        auto& pi_class = obj.state.classifications.emplace_back();
         switch (classification.object_class.choice) {
           case etsi_its_cpm_ts_msgs::msg::ObjectClass::CHOICE_VEHICLE_SUB_CLASS:
             switch (classification.object_class.vehicle_sub_class.value) {
@@ -646,15 +646,15 @@ void cpm2objectlist(const etsi_its_cpm_ts_msgs::msg::CollectivePerceptionMessage
   }
 }
 
-void cpm2objectlist(const etsi_its_cpm_ts_msgs::msg::CollectivePerceptionMessage &cpm,
-                    perception_msgs::msg::ObjectList &object_list, tf2_ros::Buffer &tf_buffer_,
-                    const std::string &target_frame) {
+void cpm2objectlist(const etsi_its_cpm_ts_msgs::msg::CollectivePerceptionMessage& cpm,
+                    perception_msgs::msg::ObjectList& object_list, tf2_ros::Buffer& tf_buffer_,
+                    const std::string& target_frame) {
   cpm2objectlist(cpm, object_list);
   if (target_frame == object_list.header.frame_id)
     return;  // No need to transform if the target frame is the same as the current frame
   try {
     object_list = tf_buffer_.transform(object_list, target_frame, tf2::durationFromSec(0.01));
-  } catch (const tf2::TransformException &ex) {
+  } catch (const tf2::TransformException& ex) {
     RCLCPP_ERROR_STREAM(rclcpp::get_logger("ad2etsi_converter_node"), "C->O: Could not transform "
                                                                           << object_list.header.frame_id << " to "
                                                                           << target_frame << ": " << ex.what());
@@ -662,9 +662,9 @@ void cpm2objectlist(const etsi_its_cpm_ts_msgs::msg::CollectivePerceptionMessage
   }
 }
 
-void objectlist2cpm(const perception_msgs::msg::ObjectList &object_list_raw,
-                    etsi_its_cpm_ts_msgs::msg::CollectivePerceptionMessage &collective_perception_message,
-                    tf2_ros::Buffer &tf_buffer_, uint8_t station_type, uint32_t station_id,
+void objectlist2cpm(const perception_msgs::msg::ObjectList& object_list_raw,
+                    etsi_its_cpm_ts_msgs::msg::CollectivePerceptionMessage& collective_perception_message,
+                    tf2_ros::Buffer& tf_buffer_, uint8_t station_type, uint32_t station_id,
                     std::string reference_pose_frame_id, int zone, bool is_northp) {
   // set header
   etsi_its_cpm_ts_msgs::access::setItsPduHeader(collective_perception_message, station_id, 2);
@@ -675,7 +675,7 @@ void objectlist2cpm(const perception_msgs::msg::ObjectList &object_list_raw,
   if (utm_frame != object_list_raw.header.frame_id) {
     try {  // Transform to UTM for the entire object_list data
       object_list = tf_buffer_.transform(object_list_raw, utm_frame, tf2::durationFromSec(0.1));
-    } catch (const tf2::TransformException &ex) {
+    } catch (const tf2::TransformException& ex) {
       RCLCPP_ERROR_STREAM(rclcpp::get_logger("ad2etsi_converter_node"), "O->C: Could not transform "
                                                                             << object_list_raw.header.frame_id << " to "
                                                                             << utm_frame << ": " << ex.what());
@@ -694,7 +694,7 @@ void objectlist2cpm(const perception_msgs::msg::ObjectList &object_list_raw,
 
   try {  // Transform reference pose to UTM
     reference_pose = tf_buffer_.transform(reference_pose, utm_frame, tf2::durationFromSec(0.1));
-  } catch (const tf2::TransformException &ex) {
+  } catch (const tf2::TransformException& ex) {
     RCLCPP_ERROR_STREAM(rclcpp::get_logger("ad2etsi_converter_node"), "O->C: Could not transform "
                                                                           << reference_pose.header.frame_id << " to "
                                                                           << utm_frame << ": " << ex.what());
@@ -703,19 +703,21 @@ void objectlist2cpm(const perception_msgs::msg::ObjectList &object_list_raw,
   // Derive latitude and longitude from UTM coordinates
   double latitude, longitude, grid_convergence, scale;
   try {
-    GeographicLib::UTMUPS::Reverse(zone, is_northp,
-                                    reference_pose.pose.position.x, reference_pose.pose.position.y,
-                                    latitude, longitude, grid_convergence, scale);
+    GeographicLib::UTMUPS::Reverse(zone, is_northp, reference_pose.pose.position.x, reference_pose.pose.position.y,
+                                   latitude, longitude, grid_convergence, scale);
   } catch (GeographicLib::GeographicErr& e) {
     throw std::invalid_argument(e.what());
   }
   etsi_its_cpm_ts_msgs::access::setReferencePosition(collective_perception_message, latitude, longitude);
 
   etsi_its_cpm_ts_msgs::msg::WrappedCpmContainer container;
-  if (station_type == etsi_its_cpm_ts_msgs::msg::WrappedCpmContainer::CHOICE_CONTAINER_DATA_ORIGINATING_VEHICLE_CONTAINER) {
-    container.container_id.value = etsi_its_cpm_ts_msgs::msg::WrappedCpmContainer::CHOICE_CONTAINER_DATA_ORIGINATING_VEHICLE_CONTAINER;
+  if (station_type ==
+      etsi_its_cpm_ts_msgs::msg::WrappedCpmContainer::CHOICE_CONTAINER_DATA_ORIGINATING_VEHICLE_CONTAINER) {
+    container.container_id.value =
+        etsi_its_cpm_ts_msgs::msg::WrappedCpmContainer::CHOICE_CONTAINER_DATA_ORIGINATING_VEHICLE_CONTAINER;
     // Derive orientation angle
-    const tf2::Quaternion quaternion(reference_pose.pose.orientation.x, reference_pose.pose.orientation.y, reference_pose.pose.orientation.z, reference_pose.pose.orientation.w);
+    const tf2::Quaternion quaternion(reference_pose.pose.orientation.x, reference_pose.pose.orientation.y,
+                                     reference_pose.pose.orientation.z, reference_pose.pose.orientation.w);
     const double yaw_deg = tf2::getYaw(quaternion) * 180.0 / M_PI;
     double orientation_deg = std::fmod(90.0 - yaw_deg + grid_convergence, 360.0);
     if (orientation_deg < 0.0) orientation_deg += 360.0;
@@ -723,8 +725,10 @@ void objectlist2cpm(const perception_msgs::msg::ObjectList &object_list_raw,
     vehicle.orientation_angle.value.value = static_cast<uint16_t>(std::lround(orientation_deg * 10.0)) %
                                             etsi_its_cpm_ts_msgs::msg::Wgs84AngleValue::DO_NOT_USE;
     vehicle.orientation_angle.confidence.value = etsi_its_cpm_ts_msgs::msg::Wgs84AngleConfidence::UNAVAILABLE;
-  } else if (station_type == etsi_its_cpm_ts_msgs::msg::WrappedCpmContainer::CHOICE_CONTAINER_DATA_ORIGINATING_RSU_CONTAINER) {
-    container.container_id.value = etsi_its_cpm_ts_msgs::msg::WrappedCpmContainer::CHOICE_CONTAINER_DATA_ORIGINATING_RSU_CONTAINER;
+  } else if (station_type ==
+             etsi_its_cpm_ts_msgs::msg::WrappedCpmContainer::CHOICE_CONTAINER_DATA_ORIGINATING_RSU_CONTAINER) {
+    container.container_id.value =
+        etsi_its_cpm_ts_msgs::msg::WrappedCpmContainer::CHOICE_CONTAINER_DATA_ORIGINATING_RSU_CONTAINER;
     // mapReference is optional and left absent: this generator has no MAP cross-reference to provide
   } else {
     throw std::invalid_argument("Invalid station type for CPM container: " + std::to_string(station_type));
@@ -819,8 +823,7 @@ void objectlist2cpm(const perception_msgs::msg::ObjectList &object_list_raw,
     // set yaw rate of object
     double yaw_rate = perception_msgs::object_access::getYawRate(object_list.objects[i].state);
     double var_yaw_rate = perception_msgs::object_access::getContinuousStateCovarianceAt(
-        object_list.objects[i].state, perception_msgs::msg::ISCACTR::YAW_RATE,
-        perception_msgs::msg::ISCACTR::YAW_RATE);
+        object_list.objects[i].state, perception_msgs::msg::ISCACTR::YAW_RATE, perception_msgs::msg::ISCACTR::YAW_RATE);
     if (!std::isfinite(var_yaw_rate) || var_yaw_rate < 0)
       var_yaw_rate = std::numeric_limits<double>::infinity();  // If the covariance is negative, set it to infinity
     etsi_its_cpm_ts_msgs::access::setYawRateOfPerceivedObject(percieved_object, yaw_rate, std::sqrt(var_yaw_rate));
@@ -853,11 +856,11 @@ void objectlist2cpm(const perception_msgs::msg::ObjectList &object_list_raw,
     }
     std::sort(
         classes_copy.begin(), classes_copy.end(),
-        [](const perception_msgs::msg::ObjectClassification &a, const perception_msgs::msg::ObjectClassification &b) {
+        [](const perception_msgs::msg::ObjectClassification& a, const perception_msgs::msg::ObjectClassification& b) {
           return a.probability > b.probability;  // Sort by probability, descending
         });
     uint8_t counter{0};
-    for (const auto &class_with_prob : classes_copy) {
+    for (const auto& class_with_prob : classes_copy) {
       // Add maximum 8 most probable classes
       // and ignore classes with probability <1%
       if (counter >= 8u || class_with_prob.probability < 0.01) {
@@ -865,7 +868,7 @@ void objectlist2cpm(const perception_msgs::msg::ObjectList &object_list_raw,
       }
       ++counter;
 
-      auto &cpm_class = percieved_object.classification.array.emplace_back();
+      auto& cpm_class = percieved_object.classification.array.emplace_back();
 
       switch (class_with_prob.type) {
         case perception_msgs::msg::ObjectClassification::UNCLASSIFIED:

@@ -19,26 +19,26 @@
 namespace ad2etsi {
 
 // Convert cam to egoData, which will be in utm_32N or another UTM zone specified by parameters
-void cam2egodata(const etsi_its_cam_msgs::msg::CAM &cam, perception_msgs::msg::EgoData &ego_data,
+void cam2egodata(const etsi_its_cam_msgs::msg::CAM& cam, perception_msgs::msg::EgoData& ego_data,
                  uint64_t now_in_seconds);
 // This overload wil additionally transform the result into the specified frame
-void cam2egodata(const etsi_its_cam_msgs::msg::CAM &cam, perception_msgs::msg::EgoData &ego_data,
-                 uint64_t now_in_seconds, tf2_ros::Buffer &tf_buffer_, const std::string &target_frame);
+void cam2egodata(const etsi_its_cam_msgs::msg::CAM& cam, perception_msgs::msg::EgoData& ego_data,
+                 uint64_t now_in_seconds, tf2_ros::Buffer& tf_buffer_, const std::string& target_frame);
 
-void egodata2cam(const perception_msgs::msg::EgoData &ego_data, etsi_its_cam_msgs::msg::CAM &cam,
-                 tf2_ros::Buffer &tf_buffer_, int zone = 32, bool is_northp = true);
+void egodata2cam(const perception_msgs::msg::EgoData& ego_data, etsi_its_cam_msgs::msg::CAM& cam,
+                 tf2_ros::Buffer& tf_buffer_, int zone = 32, bool is_northp = true);
 
-void cpm2objectlist(const etsi_its_cpm_ts_msgs::msg::CollectivePerceptionMessage &cpm,
-                    perception_msgs::msg::ObjectList &object_list);
+void cpm2objectlist(const etsi_its_cpm_ts_msgs::msg::CollectivePerceptionMessage& cpm,
+                    perception_msgs::msg::ObjectList& object_list);
 
-void cpm2objectlist(const etsi_its_cpm_ts_msgs::msg::CollectivePerceptionMessage &cpm,
-                    perception_msgs::msg::ObjectList &object_list, tf2_ros::Buffer &tf_buffer_,
-                    const std::string &target_frame);
+void cpm2objectlist(const etsi_its_cpm_ts_msgs::msg::CollectivePerceptionMessage& cpm,
+                    perception_msgs::msg::ObjectList& object_list, tf2_ros::Buffer& tf_buffer_,
+                    const std::string& target_frame);
 
-void objectlist2cpm(const perception_msgs::msg::ObjectList &object_list,
-                    etsi_its_cpm_ts_msgs::msg::CollectivePerceptionMessage &collective_perception_message,
-                    tf2_ros::Buffer &tf_buffer_, uint8_t station_type, uint32_t station_id,
-                    std::string reference_pose_frame_id="", int zone = 32, bool is_northp = true);
+void objectlist2cpm(const perception_msgs::msg::ObjectList& object_list,
+                    etsi_its_cpm_ts_msgs::msg::CollectivePerceptionMessage& collective_perception_message,
+                    tf2_ros::Buffer& tf_buffer_, uint8_t station_type, uint32_t station_id,
+                    std::string reference_pose_frame_id = "", int zone = 32, bool is_northp = true);
 
 using st = etsi_its_cam_msgs::msg::StationType;
 using oc = perception_msgs::msg::ObjectClassification;
