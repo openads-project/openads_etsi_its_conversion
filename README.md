@@ -83,7 +83,9 @@ ros2 launch ad2etsi_converter_node ad2etsi_component_launch.py <arguments>
 | `object_list` | `utm_zone` | `int` | `32` | UTM zone of ObjectList. Required for conversion from ObjectList to CPM. |
 | `object_list` | `is_northp` | `bool` | `true` | Is ObjectList in northern hemisphere? Required for conversion from ObjectList to CPM |
 | `object_list` | `target_frame_id` | `string` | `"map"` | Target frame for conversion from CPM to ObjectList. Defaults to 'utm_32N |
+| `object_list` | `station_type` | `int` | `1` (vehicle) | Type of the station publishing the ObjectList. Supported values are `1` for a vehicle and `2` for an RSU. |
 | `object_list` | `station_id` | `int` | `-` | StationId of the instance publishing the ObjectList (uint32). Defaults to a random number. |
+| `object_list` | `ref_pose_frame_id` | `string` | `""` | Frame whose origin and orientation define the CPM reference pose. An empty value uses the ObjectList's `header.frame_id`. |
 
 ## Test setup
 
