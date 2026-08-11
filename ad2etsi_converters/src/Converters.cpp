@@ -1,5 +1,6 @@
 #include <ad2etsi_converters/Converters.hpp>
 
+#include <algorithm>
 #include <cmath>
 
 #include <etsi_its_msgs_utils/cam_access.hpp>
@@ -16,8 +17,18 @@
 
 namespace ad2etsi {
 
+inline bool isSteeringConversionEnabled(const double steering_ratio) {
+  if (steering_ratio == -1.0) return false;
+  if (!std::isfinite(steering_ratio) || steering_ratio <= 0.0) {
+    throw std::invalid_argument("Steering ratio must be -1 (disabled) or finite and greater than zero");
+  }
+  return true;
+}
+
 void cam2egodata(const etsi_its_cam_msgs::msg::CAM& cam, perception_msgs::msg::EgoData& ego_data,
-                 uint64_t now_in_seconds) {
+                 uint64_t now_in_seconds, double steering_ratio) {
+  const bool steering_conversion_enabled = isSteeringConversionEnabled(steering_ratio);
+
   // Set Header
   etsi_its_cam_msgs::msg::GenerationDeltaTime generation_delta_time =
       etsi_its_cam_msgs::access::getGenerationDeltaTime(cam);
@@ -213,12 +224,26 @@ void cam2egodata(const etsi_its_cam_msgs::msg::CAM& cam, perception_msgs::msg::E
                                                                  perception_msgs::msg::EGO::YAW_RATE,
                                                                  yaw_rate_std_rad * yaw_rate_std_rad);
 
+  // Set Ackermann Steering Angle
+  const auto& basic_vehicle_hfc =
+      cam.cam.cam_parameters.high_frequency_container.basic_vehicle_container_high_frequency;
+  if (steering_conversion_enabled && basic_vehicle_hfc.steering_wheel_angle_is_present) {
+    const auto steering_wheel_angle_value = basic_vehicle_hfc.steering_wheel_angle.steering_wheel_angle_value.value;
+    if (steering_wheel_angle_value != etsi_its_cam_msgs::msg::SteeringWheelAngleValue::UNAVAILABLE) {
+      constexpr double kSteeringWheelAngleResolutionDeg = 1.5;
+      const double steering_wheel_angle_rad =
+          steering_wheel_angle_value * kSteeringWheelAngleResolutionDeg * M_PI / 180.0;
+      perception_msgs::object_access::setSteeringAngleAck(ego_data, steering_wheel_angle_rad / steering_ratio);
+    }
+  }
+
   // Set the other variables -> see basic, high and low frequency containers in the CAM message
 }
 
 void cam2egodata(const etsi_its_cam_msgs::msg::CAM& cam, perception_msgs::msg::EgoData& ego_data,
-                 uint64_t now_in_seconds, tf2_ros::Buffer& tf_buffer_, const std::string& target_frame) {
-  cam2egodata(cam, ego_data, now_in_seconds);
+                 uint64_t now_in_seconds, tf2_ros::Buffer& tf_buffer_, const std::string& target_frame,
+                 double steering_ratio) {
+  cam2egodata(cam, ego_data, now_in_seconds, steering_ratio);
 
   if (target_frame == ego_data.header.frame_id) {
     return;  // No need to transform if the target frame is the same as the current frame
@@ -240,7 +265,9 @@ void cam2egodata(const etsi_its_cam_msgs::msg::CAM& cam, perception_msgs::msg::E
 }
 
 void egodata2cam(const perception_msgs::msg::EgoData& ego_data_raw, etsi_its_cam_msgs::msg::CAM& cam,
-                 tf2_ros::Buffer& tf_buffer_, int zone, bool is_northp) {
+                 tf2_ros::Buffer& tf_buffer_, int zone, bool is_northp, double steering_ratio) {
+  const bool steering_conversion_enabled = isSteeringConversionEnabled(steering_ratio);
+
   geometry_msgs::msg::TransformStamped tf;
   // Pointer that either points to the provided ego_data_raw, if that is already in the correct frame, or to the transformed one.
   const perception_msgs::msg::EgoData* ego_data = &ego_data_raw;
@@ -408,7 +435,24 @@ void egodata2cam(const perception_msgs::msg::EgoData& ego_data_raw, etsi_its_cam
 
       // Set Lane Position (optional) TODO
 
-      // Set Steering Wheel Angle (optional) TODO
+      // Set Steering Wheel Angle (optional)
+      if (steering_conversion_enabled) {
+        constexpr double kSteeringWheelAngleResolutionDeg = 1.5;
+        const double steering_angle_ack = perception_msgs::object_access::getSteeringAngleAck(state);
+        if (!std::isfinite(steering_angle_ack)) {
+          throw std::invalid_argument("Ackermann steering angle must be finite");
+        }
+        const auto steering_wheel_angle_raw = static_cast<int16_t>(std::clamp(
+            std::lround(steering_angle_ack * steering_ratio * 180.0 / M_PI / kSteeringWheelAngleResolutionDeg),
+            static_cast<long>(etsi_its_cam_msgs::msg::SteeringWheelAngleValue::MIN),
+            static_cast<long>(etsi_its_cam_msgs::msg::SteeringWheelAngleValue::UNAVAILABLE - 1)));
+        auto& basic_vehicle_hfc =
+            cam.cam.cam_parameters.high_frequency_container.basic_vehicle_container_high_frequency;
+        basic_vehicle_hfc.steering_wheel_angle.steering_wheel_angle_value.value = steering_wheel_angle_raw;
+        basic_vehicle_hfc.steering_wheel_angle.steering_wheel_angle_confidence.value =
+            etsi_its_cam_msgs::msg::SteeringWheelAngleConfidence::UNAVAILABLE;
+        basic_vehicle_hfc.steering_wheel_angle_is_present = true;
+      }
 
       // Set Vertical Acceleration (optional) TODO
 

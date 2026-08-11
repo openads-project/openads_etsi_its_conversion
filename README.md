@@ -79,6 +79,7 @@ ros2 launch ad2etsi_converter_node ad2etsi_component_launch.py <arguments>
 | `use_sim_time` | - | `bool` | `true` | Default ROS parameter that switches between real-time and sim-time, e.g. from CARLA or `ros2 bag play --clock` |
 | `ego_data` | `utm_zone` | `int` | `32` | UTM zone of EgoData. Required for conversion from EgoData to CAM. |
 | `ego_data` | `is_northp` | `bool` | `true` | Is EgoData in northern hemisphere? Required for conversion from EgoData to CAM |
+| `ego_data` | `steering_ratio` | `double` | `-1.0` | Ratio of steering-wheel angle to Ackermann steering angle. With `-1`, no steering-wheel angle is read from or written to CAM; otherwise the value must be greater than zero. |
 | `ego_data` | `target_frame_id` | `string` | `"map"` | Target frame for conversion from CAM to EgoData. Defaults to 'utm_32N |
 | `object_list` | `utm_zone` | `int` | `32` | UTM zone of ObjectList. Required for conversion from ObjectList to CPM. |
 | `object_list` | `is_northp` | `bool` | `true` | Is ObjectList in northern hemisphere? Required for conversion from ObjectList to CPM |

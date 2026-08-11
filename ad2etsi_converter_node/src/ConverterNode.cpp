@@ -156,6 +156,18 @@ void ConverterNode::setup() {
 rcl_interfaces::msg::SetParametersResult ConverterNode::parametersCallback(
     const std::vector<rclcpp::Parameter>& parameters) {
   for (const auto& param : parameters) {
+    if (param.get_name() == "ego_data.steering_ratio") {
+      const double steering_ratio = param.as_double();
+      if (!std::isfinite(steering_ratio) || (steering_ratio != -1.0 && steering_ratio <= 0.0)) {
+        rcl_interfaces::msg::SetParametersResult result;
+        result.successful = false;
+        result.reason = "ego_data.steering_ratio must be -1 (disabled) or greater than zero";
+        return result;
+      }
+    }
+  }
+
+  for (const auto& param : parameters) {
     for (auto& auto_reconfigurable_param : auto_reconfigurable_params_) {
       if (param.get_name() == std::get<0>(auto_reconfigurable_param)) {
         std::get<1>(auto_reconfigurable_param)(param);
@@ -179,7 +191,8 @@ void ConverterNode::camCallback(etsi_its_cam_msgs::msg::CAM::ConstSharedPtr msg)
   // convert the received message and publish the result
   perception_msgs::msg::EgoData::UniquePtr ego_data = std::make_unique<perception_msgs::msg::EgoData>();
   try {
-    ad2etsi::cam2egodata(*msg, *ego_data, this->now().seconds(), *tf_buffer_.get(), ego_data_target_frame_id_);
+    ad2etsi::cam2egodata(*msg, *ego_data, this->now().seconds(), *tf_buffer_.get(), ego_data_target_frame_id_,
+                         ego_data_steering_ratio_);
     ego_data_publisher_->publish(std::move(ego_data));
   } catch (const std::exception& e) {
     RCLCPP_ERROR(this->get_logger(), "Error converting CAM to EgoData: %s", e.what());
@@ -195,7 +208,8 @@ void ConverterNode::egoDataCallback(perception_msgs::msg::EgoData::ConstSharedPt
   // convert the received message and publish the result
   etsi_its_cam_msgs::msg::CAM::UniquePtr cam = std::make_unique<etsi_its_cam_msgs::msg::CAM>();
   try {
-    ad2etsi::egodata2cam(*msg, *cam, *tf_buffer_.get(), ego_data_utm_zone_, ego_data_is_northp_);
+    ad2etsi::egodata2cam(*msg, *cam, *tf_buffer_.get(), ego_data_utm_zone_, ego_data_is_northp_,
+                         ego_data_steering_ratio_);
     cam_publisher_->publish(std::move(cam));
   } catch (const std::exception& e) {
     RCLCPP_ERROR(this->get_logger(), "Error converting EgoData to CAM: %s", e.what());
@@ -271,6 +285,15 @@ rclcpp_lifecycle::node_interfaces::LifecycleNodeInterface::CallbackReturn Conver
                           "UTM zone of EgoData. Required for conversion from EgoData to CAM");
   declareAndLoadParameter("ego_data.is_northp", ego_data_is_northp_,
                           "Is EgoData in northern hemisphere? Required for conversion from EgoData to CAM");
+  declareAndLoadParameter("ego_data.steering_ratio", ego_data_steering_ratio_,
+                          "Ratio of steering-wheel angle to Ackermann steering angle", true, false, false, -1.0,
+                          std::numeric_limits<double>::max(), std::nullopt,
+                          "Set to -1 to disable steering-angle conversion; otherwise must be greater than zero");
+  if (!std::isfinite(ego_data_steering_ratio_) ||
+      (ego_data_steering_ratio_ != -1.0 && ego_data_steering_ratio_ <= 0.0)) {
+    RCLCPP_ERROR(this->get_logger(), "Parameter 'ego_data.steering_ratio' must be -1 (disabled) or greater than zero");
+    return rclcpp_lifecycle::node_interfaces::LifecycleNodeInterface::CallbackReturn::FAILURE;
+  }
   declareAndLoadParameter("ego_data.target_frame_id", ego_data_target_frame_id_,
                           "Target frame for conversion from CAM to EgoData. Defaults to 'utm_32N'.");
   declareAndLoadParameter("object_list.utm_zone", object_list_utm_zone_,

@@ -5,6 +5,7 @@
     ego_data:
       utm_zone: 32          # used for ego2cam
       is_northp: true       # used for ego2cam
+      steering_ratio: -1.0  # steering-wheel angle / Ackermann steering angle; -1 disables conversion
       target_frame_id: map  # used for cam2ego | default: utm_{utm_zone}{N|S}
 
     object_list:
