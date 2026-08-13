@@ -94,12 +94,21 @@ void cam2egodata(const etsi_its_cam_msgs::msg::CAM& cam, perception_msgs::msg::E
   ego_data.width = width;
 
   // Set Position
-  geometry_msgs::msg::PointStamped point_stamped_utm = etsi_its_cam_msgs::access::getUTMPosition(cam);
+  int zone;
+  bool is_northp;
+  geometry_msgs::msg::PointStamped point_stamped_utm = etsi_its_cam_msgs::access::getUTMPosition(cam, zone, is_northp);
   ego_data.header.frame_id = point_stamped_utm.header.frame_id;  // Should be utm_32N
   RCLCPP_DEBUG_STREAM(rclcpp::get_logger("ad2etsi_converter_node"), "C->E: UTM E: " << point_stamped_utm.point.x);
   RCLCPP_DEBUG_STREAM(rclcpp::get_logger("ad2etsi_converter_node"), "C->E: UTM N: " << point_stamped_utm.point.y);
   RCLCPP_DEBUG_STREAM(rclcpp::get_logger("ad2etsi_converter_node"), "C->E: UTM Z: " << point_stamped_utm.point.z);
-  const double heading_val = (90 - etsi_its_cam_msgs::access::getHeading(cam)) * M_PI / 180.0;
+  double latitude, longitude, grid_convergence, scale;
+  try {
+    GeographicLib::UTMUPS::Reverse(zone, is_northp, point_stamped_utm.point.x, point_stamped_utm.point.y, latitude,
+                                   longitude, grid_convergence, scale);
+  } catch (GeographicLib::GeographicErr& e) {
+    throw std::invalid_argument(e.what());
+  }
+  const double heading_val = (90 - etsi_its_cam_msgs::access::getHeading(cam) + grid_convergence) * M_PI / 180.0;
   const double heading_std = etsi_its_cam_msgs::access::getHeadingConfidence(cam) * M_PI / 180.0;
 
   if (3 <= classification && classification <= 11) {
@@ -351,6 +360,16 @@ void egodata2cam(const perception_msgs::msg::EgoData& ego_data_raw, etsi_its_cam
     point_stamped.point.z += offset.z();
   }
 
+  // UTM yaw is relative to grid north, while CAM heading is relative to true north.
+  // Correct the heading by the meridian convergence at the transmitted reference position.
+  double latitude, longitude, grid_convergence, scale;
+  try {
+    GeographicLib::UTMUPS::Reverse(zone, is_northp, point_stamped.point.x, point_stamped.point.y, latitude, longitude,
+                                   grid_convergence, scale);
+  } catch (GeographicLib::GeographicErr& e) {
+    throw std::invalid_argument(e.what());
+  }
+
   etsi_its_cam_msgs::access::setFromUTMPosition(cam, point_stamped, zone, is_northp);
   std::array<double, 4> pos_covariance = {perception_msgs::object_access::getContinuousStateCovarianceAt(
                                               state, perception_msgs::msg::EGO::X, perception_msgs::msg::EGO::X),
@@ -376,8 +395,8 @@ void egodata2cam(const perception_msgs::msg::EgoData& ego_data_raw, etsi_its_cam
     {
       // Set Heading
       // convert and crop heading to etsi range [0,360]
-      double heading_val = 90 - perception_msgs::object_access::getYawInDeg(state);
-      heading_val = fmod(heading_val, 360.0);
+      double heading_val = 90 - perception_msgs::object_access::getYawInDeg(state) + grid_convergence;
+      heading_val = std::fmod(heading_val, 360.0);
       if (heading_val < 0)
         heading_val += 360;  // If heading_val was negative, fmod will return negative value. Correct it to positive.
       double heading_var = perception_msgs::object_access::getContinuousStateCovarianceAt(
