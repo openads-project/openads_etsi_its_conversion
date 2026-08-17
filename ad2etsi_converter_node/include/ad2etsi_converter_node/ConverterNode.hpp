@@ -82,6 +82,7 @@ class ConverterNode : public rclcpp_lifecycle::LifecycleNode {
 
   uint8_t ego_data_utm_zone_ = 32;
   bool ego_data_is_northp_ = true;
+  double ego_data_steering_ratio_ = -1.0;
   std::string ego_data_target_frame_id_ =
       "utm" + std::to_string(ego_data_utm_zone_) + (ego_data_is_northp_ ? "N" : "S");
 
