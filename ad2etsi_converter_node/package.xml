@@ -3,7 +3,7 @@
 <package format="3">
 
   <name>ad2etsi_converter_node</name>
-  <version>1.2.1</version>
+  <version>1.2.2</version>
   <description>Generates etsi_its_msgs based on perception_msgs</description>
   <maintainer email="fabian.thomsen@ika.rwth-aachen.de">Fabian Thomsen</maintainer>
   <license>TODO: License declaration</license>
