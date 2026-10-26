@@ -144,6 +144,10 @@ void cam2egodata(const etsi_its_cam_msgs::msg::CAM& cam, perception_msgs::msg::E
                                                                  perception_msgs::msg::EGO::X, pos_covariance[2]);
   perception_msgs::object_access::setContinuousStateCovarianceAt(ego_data.state, perception_msgs::msg::EGO::Y,
                                                                  perception_msgs::msg::EGO::Y, pos_covariance[3]);
+  // Altitude is set, but its confidence is not converted
+  perception_msgs::object_access::setContinuousStateCovarianceAt(
+      ego_data.state, perception_msgs::msg::EGO::Z, perception_msgs::msg::EGO::Z,
+      perception_msgs::object_access::CONTINUOUS_STATE_COVARIANCE_UNKNOWN);
   perception_msgs::object_access::setContinuousStateCovarianceAt(
       ego_data.state, perception_msgs::msg::EGO::YAW, perception_msgs::msg::EGO::YAW, heading_std * heading_std);
 
@@ -379,7 +383,23 @@ void egodata2cam(const perception_msgs::msg::EgoData& ego_data_raw, etsi_its_cam
                                               state, perception_msgs::msg::EGO::Y, perception_msgs::msg::EGO::X),
                                           perception_msgs::object_access::getContinuousStateCovarianceAt(
                                               state, perception_msgs::msg::EGO::Y, perception_msgs::msg::EGO::Y)};
-  etsi_its_cam_msgs::access::setWGSRefPosConfidence(cam, pos_covariance);
+  // Omitted (INVALID) or UNKNOWN position variances cannot be converted to a confidence ellipse
+  const auto is_valid_variance = [](const double var) {
+    return std::isfinite(var) && var >= 0 &&
+           var != perception_msgs::object_access::CONTINUOUS_STATE_COVARIANCE_UNKNOWN;
+  };
+  if (is_valid_variance(pos_covariance[0]) && is_valid_variance(pos_covariance[3])) {
+    // The confidence ellipse requires a positive definite covariance, e.g. zero variance of ground truth is not
+    constexpr double kMinPosVariance = 1e-6;  // [m^2], well below the 1 cm resolution of the confidence ellipse
+    pos_covariance[0] += kMinPosVariance;
+    pos_covariance[3] += kMinPosVariance;
+    etsi_its_cam_msgs::access::setWGSRefPosConfidence(cam, pos_covariance);
+  } else {
+    auto& ellipse = cam.cam.cam_parameters.basic_container.reference_position.position_confidence_ellipse;
+    ellipse.semi_major_confidence.value = ellipse.semi_major_confidence.UNAVAILABLE;
+    ellipse.semi_minor_confidence.value = ellipse.semi_minor_confidence.UNAVAILABLE;
+    ellipse.semi_major_orientation.value = ellipse.semi_major_orientation.UNAVAILABLE;
+  }
 
   RCLCPP_DEBUG_STREAM(rclcpp::get_logger("ad2etsi_converter_node"),
                       "E->C: DG lat: " << etsi_its_cam_msgs::access::getLatitude(cam));
