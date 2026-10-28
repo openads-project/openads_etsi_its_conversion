@@ -385,8 +385,7 @@ void egodata2cam(const perception_msgs::msg::EgoData& ego_data_raw, etsi_its_cam
                                               state, perception_msgs::msg::EGO::Y, perception_msgs::msg::EGO::Y)};
   // Omitted (INVALID) or UNKNOWN position variances cannot be converted to a confidence ellipse
   const auto is_valid_variance = [](const double var) {
-    return std::isfinite(var) && var >= 0 &&
-           var != perception_msgs::object_access::CONTINUOUS_STATE_COVARIANCE_UNKNOWN;
+    return std::isfinite(var) && var >= 0 && var != perception_msgs::object_access::CONTINUOUS_STATE_COVARIANCE_UNKNOWN;
   };
   if (is_valid_variance(pos_covariance[0]) && is_valid_variance(pos_covariance[3])) {
     // The confidence ellipse requires a positive definite covariance, e.g. zero variance of ground truth is not
