@@ -13,10 +13,9 @@ docker-ros:
     strategy: depend
   variables:
     PLATFORM: amd64
-    TARGET: dev,run
+    TARGET: dev
     BASE_IMAGE: rwthika/ros2:jazzy
     RMW_IMPLEMENTATION: rmw_zenoh_cpp
-    COMMAND: "echo 'TODO: no command set'"
     ENABLE_INDUSTRIAL_CI: 'true'
     TARGET_CMAKE_ARGS: '-DCMAKE_EXPORT_COMPILE_COMMANDS=1'
 
@@ -101,7 +100,9 @@ consistency:
   image: python:3.12-bookworm
   variables:
     GIT_SUBMODULE_STRATEGY: recursive
-    CONSISTENCY_CHECKS_SKIP: ""
+    # library-only repository: no launch files to generate Docker Compose files and Helm charts from;
+    # the README is generated for the GitHub remote and differs when regenerated for the GitLab remote
+    CONSISTENCY_CHECKS_SKIP: "compose_generator_is_idempotent,helm_generator_is_idempotent,readme_generator_is_idempotent"
   before_script:
     - apt-get update && apt-get install -y doxygen
     - python3 -m pip install -r .openads-dev-environment/scripts/requirements.txt
