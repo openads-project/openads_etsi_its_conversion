@@ -28,22 +28,56 @@ The [openads_etsi_its_conversion](./openads_etsi_its_conversion/README.md) libra
 
 ## 🚀 Quick Start
 
-1. Add the library as a dependency to the `package.xml` of your package.
+### Integration
+
+1. Add the dependency to the `package.xml` of your package.
     ```xml
     <depend>openads_etsi_its_conversion</depend>
     ```
-1. Link your target against the library in the `CMakeLists.txt` of your package.
+1. Find the package and link your target against the library in the `CMakeLists.txt` of your package.
     ```cmake
     find_package(openads_etsi_its_conversion REQUIRED)
     target_link_libraries(<YOUR_TARGET> openads_etsi_its_conversion::openads_etsi_its_conversion)
     ```
-1. Convert messages in your code, e.g., `EgoData` to a CAM. See the [package README](./openads_etsi_its_conversion/README.md) for all conversions and their requirements on frames and transforms.
+1. Include the header and create a TF buffer in your node that is filled by a `tf2_ros::TransformListener`.
     ```cpp
     #include <openads_etsi_its_conversion/conversion.hpp>
+    #include <tf2_ros/transform_listener.h>
 
-    etsi_its_cam_msgs::msg::CAM cam;
-    openads_etsi_its_conversion::egodata2cam(ego_data, cam, *tf_buffer_);
+    tf_buffer_ = std::make_unique<tf2_ros::Buffer>(this->get_clock());
+    tf_listener_ = std::make_shared<tf2_ros::TransformListener>(*tf_buffer_);
     ```
+
+### Usage Examples
+
+Convert `EgoData` into a CAM, using UTM zone 32N:
+```cpp
+etsi_its_cam_msgs::msg::CAM cam;
+openads_etsi_its_conversion::egodata2cam(ego_data, cam, *tf_buffer_, 32, true);
+```
+
+Convert a received CAM into `EgoData` in the `map` frame. The current time resolves the generation time of the CAM, which is only transmitted modulo 65.536 s:
+```cpp
+perception_msgs::msg::EgoData ego_data;
+const auto now_in_seconds = static_cast<uint64_t>(this->now().seconds());
+openads_etsi_its_conversion::cam2egodata(cam, ego_data, now_in_seconds, *tf_buffer_, "map");
+```
+
+Convert an `ObjectList` into a CPM sent by a vehicle with station ID `42`, whose reference pose is given by the `base_link` frame:
+```cpp
+etsi_its_cpm_ts_msgs::msg::CollectivePerceptionMessage cpm;
+openads_etsi_its_conversion::objectlist2cpm(
+    object_list, cpm, *tf_buffer_,
+    etsi_its_cpm_ts_msgs::msg::WrappedCpmContainer::CHOICE_CONTAINER_DATA_ORIGINATING_VEHICLE_CONTAINER, 42, "base_link");
+```
+
+Convert a received CPM into an `ObjectList` in the `map` frame:
+```cpp
+perception_msgs::msg::ObjectList object_list;
+openads_etsi_its_conversion::cpm2objectlist(cpm, object_list, *tf_buffer_, "map");
+```
+
+The conversions require the transforms between the UTM frames and the frames of your messages in the TF buffer. See the [package README](./openads_etsi_its_conversion/README.md) for the supported conversions and details on frames, transforms and the steering angle.
 
 ## 💻 Development
 
