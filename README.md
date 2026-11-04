@@ -56,7 +56,7 @@ etsi_its_cam_msgs::msg::CAM cam;
 openads_etsi_its_conversion::egodata2cam(ego_data, cam, *tf_buffer_, 32, true);
 ```
 
-Convert a received CAM into `EgoData` in the `map` frame. The current time resolves the generation time of the CAM, which is only transmitted modulo 65.536 s:
+Convert a received CAM into `EgoData` in the `map` frame:
 ```cpp
 perception_msgs::msg::EgoData ego_data;
 const auto now_in_seconds = static_cast<uint64_t>(this->now().seconds());
