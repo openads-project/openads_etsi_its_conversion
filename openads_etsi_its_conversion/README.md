@@ -2,7 +2,7 @@
 
 Library for converting between OpenADS perception_msgs and ETSI ITS messages (etsi_its_msgs)
 
-The `openads_etsi_its_conversion` library provides free functions in the namespace `openads_etsi_its_conversion` that convert between [perception_msgs](https://github.com/ika-rwth-aachen/perception_interfaces) and the ROS messages of [etsi_its_messages](https://github.com/ika-rwth-aachen/etsi_its_messages). All functions are declared and documented in [`conversion.hpp`](include/openads_etsi_its_conversion/conversion.hpp).
+The `openads_etsi_its_conversion` library provides free functions in the namespace `openads_etsi_its_conversion` that convert between [perception_msgs](https://github.com/ika-rwth-aachen/perception_interfaces) and the ROS messages of [etsi_its_messages](https://github.com/ika-rwth-aachen/etsi_its_messages). All functions are declared and documented in [`conversion.hpp`](include/openads_etsi_its_conversion/conversion.hpp). The package provides no ROS node of its own; link it into your node as described below.
 
 ### Supported Conversions
 

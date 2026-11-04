@@ -15,7 +15,7 @@
 
 **Conversion between OpenADS Perception Messages and ETSI ITS V2X Messages**
 
-The [openads_etsi_its_conversion](./openads_etsi_its_conversion/README.md) library converts the internal message formats of OpenADS, defined in [perception_interfaces](https://github.com/ika-rwth-aachen/perception_interfaces), to and from ROS messages of standardized ETSI ITS V2X messages, defined in [etsi_its_messages](https://github.com/ika-rwth-aachen/etsi_its_messages). It currently supports `EgoData` ↔ CAM (Cooperative Awareness Message) and `ObjectList` ↔ CPM (Collective Perception Message), and is used by other OpenADS modules, e.g., to generate V2X messages from perception results.
+The [openads_etsi_its_conversion](./openads_etsi_its_conversion/README.md) library converts the internal message formats of OpenADS, defined in [perception_interfaces](https://github.com/ika-rwth-aachen/perception_interfaces), to and from ROS messages of standardized ETSI ITS V2X messages, defined in [etsi_its_messages](https://github.com/ika-rwth-aachen/etsi_its_messages). It currently supports `EgoData` ↔ CAM (Cooperative Awareness Message) and `ObjectList` ↔ CPM (Collective Perception Message), and is meant to be linked into other (OpenADS) nodes, e.g., to generate V2X messages from perception results. It does not provide a standalone node.
 
 <p align="center">
   <strong>🚀 <a href="#-quick-start">Quick Start</a></strong> • <strong>💻 <a href="#-development">Development</a></strong> • <strong>📝 <a href="#-documentation">Documentation</a></strong>
