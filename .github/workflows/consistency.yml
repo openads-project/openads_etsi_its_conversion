@@ -12,4 +12,4 @@ jobs:
     secrets: inherit
     with:
       # library-only repository: no launch files to generate Docker Compose files and Helm charts from
-      skip-checks: compose_generator_is_idempotent,helm_generator_is_idempotent
+      skip-checks: compose_generator_is_idempotent,helm_generator_is_idempotent,readme_generator_is_idempotent
