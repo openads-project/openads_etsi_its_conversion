@@ -11,7 +11,7 @@
   <a href="https://github.com/openads-project/openads_etsi_its_conversion/actions/workflows/consistency.yml"><img src="https://github.com/openads-project/openads_etsi_its_conversion/actions/workflows/consistency.yml/badge.svg"/></a>
 </p>
 
-**Conversion between OpenADS Perception Messages and ETSI ITS V2X Messages**
+**C++ Library for Conversion between OpenADS Perception Messages and ETSI ITS V2X Messages**
 
 The [openads_etsi_its_conversion](./openads_etsi_its_conversion/README.md) library converts the internal message formats of OpenADS, defined in [perception_interfaces](https://github.com/ika-rwth-aachen/perception_interfaces), to and from ROS messages of standardized ETSI ITS V2X messages, defined in [etsi_its_messages](https://github.com/ika-rwth-aachen/etsi_its_messages). It currently supports `EgoData` ↔ CAM (Cooperative Awareness Message) and `ObjectList` ↔ CPM (Collective Perception Message), and is meant to be linked into other (OpenADS) nodes, e.g., to generate V2X messages from perception results. It does not provide a standalone node.
 
