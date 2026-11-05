@@ -1,0 +1,15 @@
+name: consistency
+
+on:
+  push:
+  workflow_dispatch:
+  schedule:
+    - cron: "0 4 * * 1"
+
+jobs:
+  consistency:
+    uses: openads-project/openads-dev-environment/.github/workflows/consistency.yml@main
+    secrets: inherit
+    with:
+      # library-only repository: no launch files to generate Docker Compose files and Helm charts from
+      skip-checks: compose_generator_is_idempotent,helm_generator_is_idempotent
