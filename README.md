@@ -7,8 +7,6 @@
   <a href="https://github.com/openads-project/openads_etsi_its_conversion/blob/main/LICENSE"><img src="https://img.shields.io/github/license/openads-project/openads_etsi_its_conversion"/></a>
   <br>
   <a href="https://github.com/openads-project/openads_etsi_its_conversion/actions/workflows/docker-ros.yml"><img src="https://github.com/openads-project/openads_etsi_its_conversion/actions/workflows/docker-ros.yml/badge.svg"/></a>
-  <a href="https://github.com/openads-project/openads_etsi_its_conversion/actions/workflows/compose-oci.yml"><img src="https://github.com/openads-project/openads_etsi_its_conversion/actions/workflows/compose-oci.yml/badge.svg"/></a>
-  <a href="https://github.com/openads-project/openads_etsi_its_conversion/actions/workflows/helm-oci.yml"><img src="https://github.com/openads-project/openads_etsi_its_conversion/actions/workflows/helm-oci.yml/badge.svg"/></a>
   <a href="https://openads-project.github.io/openads_etsi_its_conversion"><img src="https://github.com/openads-project/openads_etsi_its_conversion/actions/workflows/docs.yml/badge.svg"/></a>
   <a href="https://github.com/openads-project/openads_etsi_its_conversion/actions/workflows/consistency.yml"><img src="https://github.com/openads-project/openads_etsi_its_conversion/actions/workflows/consistency.yml/badge.svg"/></a>
 </p>
